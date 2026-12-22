@@ -43,7 +43,7 @@ function sdfField(adds, subs, mn, mx, M = .2) { const cs = .08, gx = ceil((mx[0]
     return d; }; }
 // surface nets: işaret değiştiren her hücreye bir köşe, işaret değiştiren her kenara bir dörtgen
 const SN_E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-function sdfMesh(prims, h, wbone = true) {
+function sdfMesh(prims, h, wbone = true, tint) {
   const adds = prims.filter(p => !p.sub).map(prep), subs = prims.filter(p => p.sub).map(prep), mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
   for (const p of adds) for (let i = 0; i < 3; i++) { mn[i] = min(mn[i], p.c[i] - p.R - h * 2); mx[i] = max(mx[i], p.c[i] + p.R + h * 2); }
   const f = sdfField(adds, subs, mn, mx, h * 3 * 2.2 + .08);
@@ -73,7 +73,7 @@ function sdfMesh(prims, h, wbone = true) {
     let cr = 0, cg = 0, cb = 0, cw = 0; acc.fill(0); const pp = [x, y, z];
     for (let j = 0; j < adds.length; j++) { const dd = ds[j] - bd; if (dd > .08) continue; const p = adds[j]; if (p.col) { const w = Math.exp(-dd / .004); cr += p.col[0] * w; cg += p.col[1] * w; cb += p.col[2] * w; cw += w; }
       if (wbone) { const w = Math.exp(-dd / (p.wk || .016)); for (const [b, q] of p.bone(pp)) acc[BI[b]] += w * q; } }
-    const sh = (1 - clamp(bd * 7, 0, .32)) * (1 + n3(x * 40, y * 40, z * 40) * .04); col[i * 3] = cr / cw * sh; col[i * 3 + 1] = cg / cw * sh; col[i * 3 + 2] = cb / cw * sh;
+    const sh = (1 - clamp(bd * 7, 0, .32)) * (1 + n3(x * 40, y * 40, z * 40) * .04), oc = [cr / cw, cg / cw, cb / cw]; if (tint) { let bp = null, bb = 1e9; for (let j = 0; j < adds.length; j++) if (ds[j] < bb) { bb = ds[j]; bp = adds[j]; } if (bp) tint(x, y, z, oc, bp); } col[i * 3] = oc[0] * sh; col[i * 3 + 1] = oc[1] * sh; col[i * 3 + 2] = oc[2] * sh;
     uv[i * 2] = (x + z) * 3; uv[i * 2 + 1] = y * 3;
     if (wbone) { const top = [...acc.keys()].sort((a, b) => acc[b] - acc[a]).slice(0, 4), tot = top.reduce((s, k) => s + acc[k], 0) || 1; top.forEach((k, j) => { si[i * 4 + j] = k; sw[i * 4 + j] = acc[k] / tot; }); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -133,11 +133,11 @@ function humanHead(c) { const s = c.skin, j = c.jaw || s, L = [
 /* ---- sert parçalar: kemiğe göre yerleşir, kemik ve malzeme başına tek ağda birleşir ---- */
 let KM = null;
 function kmats() { if (KM) return KM; const s = o => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
-  KM = { cloth: s({ roughness: .88, normalMap: TEX.cloth, normalScale: new THREE.Vector2(.5, .5), side: THREE.DoubleSide }), leather: s({ roughness: .55, normalMap: TEX.leather, normalScale: new THREE.Vector2(.4, .4) }), metal: s({ roughness: .38, metalness: .75 }), paint: s({ roughness: .5, metalness: .35 }), gloss: s({ roughness: .18, metalness: .05 }), poly: s({ roughness: .6, metalness: .05 }) }; return KM; }
+  KM = { cloth: s({ roughness: .88, normalMap: TEX.cloth, normalScale: new THREE.Vector2(.5, .5), side: THREE.DoubleSide }), leather: s({ roughness: .55, normalMap: TEX.leather, normalScale: new THREE.Vector2(.4, .4) }), metal: s({ roughness: .38, metalness: .75 }), paint: s({ roughness: .5, metalness: .35 }), gloss: s({ roughness: .18, metalness: .05 }), poly: s({ roughness: .6, metalness: .05 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }) }; return KM; }
 function kit() { const K = {}; const add = (bone, geo, col, pos, rot = [0, 0, 0], mat = 'cloth', sc) => { let g = geo.index ? geo.toNonIndexed() : geo.clone(); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     g.applyMatrix4(new THREE.Matrix4().compose(V(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], rot[3] || 'XYZ')), sc ? V(...sc) : V(1, 1, 1))); const bp = RP(bone); g.translate(-bp[0], -bp[1], -bp[2]);
-    const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); (K[bone + '|' + mat] ||= []).push(g); };
+    const c = Array.isArray(col) ? { r: col[0], g: col[1], b: col[2] } : new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); (K[bone + '|' + mat] ||= []).push(g); };
   add.bake = () => Object.entries(K).map(([k, gs]) => { const [bone, mat] = k.split('|'); return { bone, mat, geo: mergeGeometries(gs) }; }); return add; }
 const LATHE = (pts, n = 24, a0 = 0, al = PI * 2) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n, a0, al);
 const CYL = (r0, r1, l, n = 14, open = false) => new THREE.CylinderGeometry(r1, r0, l, n, 1, open);
@@ -174,34 +174,66 @@ const CTYPES = {
       add('thighR', RB(.06, .17, .1, .02), '#3b2a1e', [-.168, .8, .0], [0, 0, .05], 'leather'); add('thighR', TOR(.098, .008, 22, 6), '#3b2a1e', [-.1, .73, .0], [PI / 2, 0, 0], 'leather', [1, 1, .85]); add('thighR', RB(.035, .09, .04, .01), '#1d1d1f', [-.17, .9, .0], [0, 0, 0], 'poly');
       add('hips', RB(.05, .04, .012, .006), '#b99a52', [0, 1.0, .113], [0, 0, 0], 'metal'); },
       extra(r) { gunRig(r, ['pistol', 'rifle', 'shotgun', 'rail']); r.wield('rifle'); } }; },
-  runner() { const c = { skin: '#a87a60', shirt: '#5e5244', pants: '#4f493f', boot: '#2e2620', glove: '#6b5f4c', belt: '#3a2a1e', neck: '#4e463b', hair: '#2a2420' }, wrap = '#8a7d66';
-    const body = [...humanBody({ col: c, bulk: .97 }), pell([0, 1.28, -.008], [.172, .156, .122], ['spine', 'chest', 1.16, 1.27], '#4d4337', .05, { fold: .006 }), pcap([0, 1.36, -.01], [0, 1.0, -.01], .16, .14, ['spine', 'chest', 1.1, 1.3], '#4d4337', .05, { sz: .78, fold: .006 })];
-    return { body, head: humanHead(c), h: .019, hh: .008, kit(add) { const fr = PI / 2 + .95;
-      add('head', SPH(.124, 22, 12, fr, PI * 2 - 1.9, 0, PI * .72), '#4e463b', [0, 1.672, -.018], [-.1, 0, 0]); add('chest', CYL(.175, .11, .2, 18, true), '#4e463b', [0, 1.45, -.012]); gasMaskKit(add); eyes(add);
-      add('armR', RB(.13, .05, .15, .02), '#6e6a62', [-.215, 1.455, -.02], [0, 0, -.45], 'metal'); add('chest', RB(.05, .5, .02, .01), '#3a2a1e', [0, 1.25, .128], [0, 0, .7], 'leather');
-      for (const [S, x] of [['L', 1], ['R', -1]]) for (const t of [.3, .55, .8]) add('fore' + S, TOR(.04, .009, 16, 6), wrap, foreMid(S, t), [PI / 2, 0, x * ARM_A, 'ZYX']);
-      for (const [S, x] of [['L', 1], ['R', -1]]) add('shin' + S, TOR(.052, .01, 16, 6), wrap, [x * .105, .3, -.02], [PI / 2, 0, 0]);
-      const p = palm('R'); add('handR', RB(.026, .03, .13, .008), '#3a2a1e', [p[0], p[1], p[2] + .02], [0, 0, -ARM_A], 'leather'); add('handR', RB(.006, .075, .46, .002), '#a9aaa8', [p[0], p[1] - .012, p[2] + .31], [0, 0, -ARM_A], 'metal'); } }; },
-  gunner() { const c = { skin: '#2b2a26', neck: '#2b2a26', shirt: '#6a6950', pants: '#5a5944', boot: '#221e1a', glove: '#221e1a', belt: '#3a3a30' }, pc = '#3c4031';
-    const body = [...humanBody({ col: c }), pbox([0, 1.25, 0], [.163, .145, .124], .035, ['spine', 'chest', 1.14, 1.27], pc, .02, { fold: .002 }),
-      ...[-1, 0, 1].map(x => pbox([x * .066, 1.165, .158], [.03, .05, .026], .008, 'chest', '#4b4f3d', .006)), ...MIR(x => pcap([x * .1, 1.395, .1], [x * .1, 1.42, -.1], .024, .024, 'chest', pc, .012))];
-    return { body, head: humanHead(c), h: .019, hh: .008, kit(add) { helmetKit(add, '#4a4d3a'); gasMaskKit(add);
-      for (const [S, x] of [['L', 1], ['R', -1]]) { add('shin' + S, RB(.1, .11, .05, .02), '#2a2a26', [x * .102, .5, .07], [0, 0, 0], 'poly'); const el = RP('fore' + S); add('fore' + S, RB(.08, .08, .05, .02), '#2a2a26', [el[0], el[1], el[2] - .045], [0, 0, x * ARM_A], 'poly'); }
-      add('chest', RB(.08, .14, .05, .015), '#2e3226', [.0, 1.25, -.16], [0, 0, 0], 'poly'); add('chest', CYL(.005, .005, .25, 6), '#111', [.03, 1.42, -.16], [0, 0, 0], 'metal'); },
-      extra(r) { gunRig(r, ['rifle']); r.wield('rifle'); r.visor = new THREE.Mesh(RB(.13, .034, .03, .012), new THREE.MeshStandardMaterial({ color: '#141414', roughness: .1, metalness: .6, emissive: '#000' })); r.visor.position.set(0, 1.658 - BR.head[2], .112 - BR.head[3]); r.B.head.add(r.visor); } }; },
-  bomber(big) { const ar = big ? '#6e2f24' : '#5b5f5a', c = { skin: '#a87a60', neck: '#2a2a28', shirt: big ? '#5a3a2a' : '#5e4636', pants: big ? '#3a332c' : '#4a3f33', boot: '#1e1a16', glove: '#222', belt: '#2a2018' }, pad = big ? '#4a3024' : '#4f3a2c';
-    const body = [...humanBody({ col: c, bulk: 1.16, tbulk: 1.28 }), pell([0, 1.27, 0], [.205, .175, .152], ['spine', 'chest', 1.14, 1.27], pad, .05, { fold: .006 }), pell([0, 1.06, 0], [.18, .14, .13], ['hips', 'spine', 1.0, 1.12], pad, .05, { fold: .006 }), ptor([0, 1.47, -.01], .085, .04, 'chest', pad, .03),
-      ...MIR((x, S) => sleeve(S, .07, .052, pad, .006)).flat()];
-    return { body, head: humanHead(c), h: .02, hh: .009, kit(add) {
-      add('chest', RB(.4, .34, .06, .03), ar, [0, 1.27, .16], [0, 0, 0], 'paint'); add('chest', RB(.36, .3, .06, .03), ar, [0, 1.28, -.17], [0, 0, 0], 'paint');
-      add('chest', CYL(.12, .12, .5, 18), '#8a2a22', [0, 1.2, -.27], [0, 0, 0], 'paint'); add('chest', SPH(.12, 16, 10), '#8a2a22', [0, 1.45, -.27], [0, 0, 0], 'paint'); add('chest', CYL(.02, .02, .2, 8), '#333', [.12, 1.1, -.27], [0, 0, .4], 'metal');
-      for (const [S, x] of [['L', 1], ['R', -1]]) { add('arm' + S, RB(.19, .08, .22, .04), ar, [x * .24, 1.46, -.02], [0, 0, x * .35], 'paint'); add('thigh' + S, RB(.14, .26, .14, .03), big ? '#55574f' : '#4a4c46', [x * .1, .74, .035], [0, 0, 0], 'paint'); add('shin' + S, RB(.12, .26, .12, .03), big ? '#55574f' : '#4a4c46', [x * .104, .32, .035], [0, 0, 0], 'paint'); }
-      helmetKit(add, big ? '#3a1f1a' : '#2f2f2c'); gasMaskKit(add); for (let i = 0; i < 5; i++) { const a = -.9 + i * .45; add('hips', SPH(.036, 10, 8), '#3e4a30', [sin(a) * .2, 1.0, cos(a) * .15], [0, 0, 0], 'paint'); }
-      if (big) { const y = '#c99a2e'; add('chest', RB(.12, .12, 1.4, .02), y, [.2, 1.85, .05], [-.95, 0, 0], 'paint'); for (let i = 0; i < 6; i++) add('chest', RB(.13, .02, .02, .004), '#222', [.2, 1.5 + i * .1, -.25 + i * .085], [-.95, 0, 0], 'metal'); add('chest', RB(.14, .16, .16, .02), '#55574f', [.2, 1.47, -.28], [0, 0, 0], 'metal'); } },
-      extra(r) { const p = palm('R'); r.nade = new THREE.Mesh(SPH(.07, 14, 10), new THREE.MeshStandardMaterial({ color: '#3e4a30', roughness: .5, metalness: .4 })); r.nade.position.set(p[0] - BR.handR[1] + .0, p[1] - BR.handR[2] - .01, p[2] - BR.handR[3] + .02); r.B.handR.add(r.nade);
-        r.fl = flashSprite('#ffb080', .8); r.fl.position.copy(r.nade.position); r.B.handR.add(r.fl); r.muz = r.fl; if (big) { r.crane = r.B.chest; r.g.scale.setScalar(1.6); r.scale = 1.6; } } }; },
+  // uzaylılar: aynı iskelet, sade hatlar, iri renk alanları ve parlayan gözler
+  runner() { const s = '#2bb89a', bl = '#d9e86a', cl = '#f0e6cc';
+    const body = [...alienBody({ skin: s, belly: bl, claw: cl, b: .9, t: .92, tail: 1, cl: .09 })];
+    const head = [pell([0, 1.672, -.015], [.068, .072, .088], 'head', s, .03, { pat: 1 }), pcap([0, 1.655, .03], [0, 1.628, .168], .056, .03, 'head', s, .04, { pat: 1 }),
+      pcap([0, 1.598, .0], [0, 1.585, .148], .04, .021, 'head', bl, .03), pcap([0, 1.5, -.02], [0, 1.62, -.02], .046, .046, 'head', s, .03),
+      pbox([0, 1.611, .16], [.06, .006, .06], .002, 'head', null, .006, { sub: 1 })];
+    return { body, head, h: .028, hh: .011, rough: .42, tint: stripes('#5a2a8a'), kit(add) {
+      for (const [x, y, z, r] of [[.042, 1.69, .075, .013], [.05, 1.663, .05, .009]]) for (const k of [-1, 1]) add('head', SPH(r, 10, 8), glow('#ffe23a'), [k * x, y, z], [0, 0, 0], 'glow');
+      for (let i = 0; i < 4; i++) add('head', CYL(.022 - i * .003, 0, .13 - i * .015, 8), '#7a3ab0', [0, 1.745 - i * .02, -.02 - i * .045], [-.9 - i * .15, 0, 0], 'gloss');
+      for (let i = 0; i < 5; i++) add('chest', CYL(.026, 0, .11, 8), '#7a3ab0', [0, 1.42 - i * .07, -.13 + i * .004], [-1.2, 0, 0], 'gloss');
+      for (const [S, x] of [['L', 1], ['R', -1]]) { const w = RP('hand' + S), a = ARM_A, d = [x * sin(a), -cos(a)]; add('fore' + S, RB(.012, .36, .045, .004), cl, [w[0] + d[0] * .1 + x * cos(a) * .035, w[1] + d[1] * .1 + sin(a) * .035, w[2] + .012], [0, 0, x * a], 'gloss'); add('fore' + S, CYL(.022, 0, .07, 6), cl, [w[0] + d[0] * .3 + x * cos(a) * .035, w[1] + d[1] * .3 + sin(a) * .035, w[2] + .012], [0, 0, x * a + PI], 'gloss', [.5, 1, 2]); } } }; },
+  gunner() { const s = '#6b4cf0', bl = '#b9a6ff', ar = '#ff9b2f';
+    const body = [...alienBody({ skin: s, belly: bl, claw: '#2a1a5a', b: .92, t: 1, cl: .05 })];
+    const head = [pell([0, 1.735, -.035], [.1, .105, .118], 'head', s, .04, { pat: 1 }), pell([0, 1.635, .03], [.058, .068, .06], 'head', s, .04), pell([0, 1.57, .06], [.028, .03, .03], 'head', bl, .03),
+      pcap([0, 1.5, -.02], [0, 1.62, -.01], .038, .036, 'head', s, .03)];
+    return { body, head, h: .028, hh: .011, rough: .4, tint: dots('#ff4fa0', 17, .4), kit(add) {
+      for (const [S, x] of [['L', 1], ['R', -1]]) { add('arm' + S, SPH(.085, 14, 8, 0, PI * 2, 0, PI * .55), ar, [x * .2, 1.44, -.02], [0, 0, x * -.5], 'paint', [1, .7, 1.05]); add('shin' + S, RB(.09, .16, .04, .02), ar, [x * .102, .34, .05], [0, 0, 0], 'paint'); }
+      add('chest', RB(.26, .2, .05, .03), ar, [0, 1.3, .1], [.08, 0, 0], 'paint'); add('chest', RB(.2, .26, .05, .03), '#3a2a7a', [0, 1.26, -.13], [0, 0, 0], 'paint');
+      for (const k of [-1, 1]) { add('head', CYL(.004, .006, .16, 6), '#3a2a7a', [k * .05, 1.87, -.06], [-.3, 0, k * -.35], 'gloss'); add('head', SPH(.013, 8, 6), glow('#3af0ff'), [k * .078, 1.945, -.085], [0, 0, 0], 'glow'); } },
+      extra(r) { gunRig(r, ['rifle']); r.wield('rifle'); const g = mergeGeometries([-1, 1].map(k => SPH(1, 14, 10).scale(.036, .016, .014).rotateZ(k * -.42).translate(k * .036, 1.66 - BR.head[2], .082 - BR.head[3])));
+        r.visor = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#0a0c14', roughness: .1, metalness: .3, emissive: '#2ae8ff', emissiveIntensity: 1.4 })); r.vIdle = '#2ae8ff'; r.B.head.add(r.visor); } }; },
+  bomber(big) { const s = big ? '#b81f3a' : '#3a7be0', bl = big ? '#ff9a6a' : '#9fd0ff', sh = big ? '#2a1a4a' : '#d62f6a', sp = big ? '#ffc23a' : '#ffd23a', hn = '#f0e0c0';
+    const body = [...alienBody({ skin: s, belly: bl, claw: hn, b: 1.22, t: 1.32, cl: .07 }), pell([0, 1.36, -.1], [.25, .22, .16], 'chest', sh, .07, { pat: 2 }), pell([0, 1.1, -.08], [.2, .14, .12], ['hips', 'spine', 1.0, 1.14], sh, .06, { pat: 2 }),
+      ...MIR((x, S) => [pell([x * .23, 1.45, -.03], [.11, .08, .1], 'arm' + S, sh, .04, { pat: 2, wk: .012 }), pell(foreMid(S, .45).map((v, i) => v + (i === 2 ? -.02 : 0)), [.06, .09, .06], 'fore' + S, sh, .03, { pat: 2 }), pell([x * .104, .34, .05], [.06, .12, .05], 'shin' + S, sh, .03, { pat: 2 })]).flat()];
+    const head = [pell([0, 1.6, .035], [.085, .07, .088], 'head', s, .03), pcap([-.065, 1.635, .085], [.065, 1.635, .085], .026, .026, 'head', sh, .02), pcap([0, 1.5, -.02], [0, 1.6, .0], .06, .055, 'head', s, .04)];
+    return { body, head, h: .03, hh: .012, rough: .45, tint: dots(sp, 13, .3, 2), kit(add) {
+      for (const [x, y] of [[0, 1.655], [-.04, 1.645], [.04, 1.645]]) add('head', SPH(.012, 10, 8), glow(big ? '#ff7a1a' : '#7dff5a'), [x, y, .11], [0, 0, 0], 'glow');
+      for (const k of [-1, 1]) add('head', CYL(.016, .003, .09, 8), hn, [k * .04, 1.555, .135], [1.25, k * .5, 0], 'gloss');
+      for (let i = 0; i < 4; i++) for (const k of [-1, 1]) add('chest', CYL(.03, 0, .12, 8), hn, [k * (.12 + i * .02), 1.55 - i * .1, -.2 - i * .02], [-.8, 0, k * -.5], 'gloss');
+      for (let i = 0; i < 4; i++) { const a = -.7 + i * .47; add('hips', SPH(.04, 10, 8), glow(big ? '#ff7a1a' : '#7dff5a'), [sin(a) * .2, 1.0, cos(a) * .15], [0, 0, 0], 'glow'); }
+      if (big) { for (const k of [-1, 1]) { add('head', CYL(.05, .008, .32, 10), hn, [k * .12, 1.75, -.02], [-.5, 0, k * -.85], 'gloss'); add('head', CYL(.03, .004, .18, 8), hn, [k * .07, 1.7, .08], [-.3, 0, k * -.4], 'gloss'); }
+        add('chest', SPH(.07, 14, 10), glow('#ff6a1a'), [0, 1.3, .17], [0, 0, 0], 'glow', [1, 1, .6]); } },
+      extra(r) { const p = palm('R'), c = big ? '#ff7a1a' : '#7dff5a'; r.nade = new THREE.Mesh(SPH(.07, 14, 10), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.3, roughness: .3 })); r.nade.position.set(p[0] - BR.handR[1], p[1] - BR.handR[2] - .01, p[2] - BR.handR[3] + .02); r.B.handR.add(r.nade);
+        r.fl = flashSprite(c, .8); r.fl.position.copy(r.nade.position); r.B.handR.add(r.fl); r.muz = r.fl; if (big) { r.crane = r.B.chest; r.g.scale.setScalar(1.6); r.scale = 1.6; } } }; },
 };
 CTYPES.boss = () => CTYPES.bomber(true);
+// renk desenleri: yalnız pat işaretli parçalarda ve gövdede
+const stripes = c => { const C = C3(c); return (x, y, z, o, p) => { if (!p.pat) return; const v = sin((y + abs(x) * .7 - z * .3) * 32 + n3(x * 7, y * 7, z * 7) * 2.5); if (z < .02 && v > .25) { const t = min(1, (v - .25) * 4); for (let i = 0; i < 3; i++) o[i] += (C[i] - o[i]) * t; } }; };
+const dots = (c, f, th, only) => { const C = C3(c); return (x, y, z, o, p) => { if (!p.pat || (only && p.pat !== only)) return; const v = n3(x * f, y * f, z * f) + n3(x * f * 2.3 + 7, y * f * 2.3, z * f * 2.3) * .35; if (v > th) { const t = min(1, (v - th) * 8); for (let i = 0; i < 3; i++) o[i] += (C[i] - o[i]) * t; } }; };
+const glow = c => { const C = new THREE.Color(c); return [C.r * 3, C.g * 3, C.b * 3]; };
+/* ---- uzaylı gövdesi: insan iskeleti, üç pençeli el, iki parmaklı ayak, isteğe bağlı kuyruk ---- */
+function alienBody(o) {
+  const b = o.b, t = o.t, s = o.skin, bl = o.belly, cw = o.claw, L = [], A = { pat: 1 };
+  L.push(pell([0, .95, -.01], [.14 * b, .1, .1 * b], 'hips', s, .05, A), pell([0, 1.12, -.02], [.125 * t, .13, .09 * t], ['hips', 'spine', 1.0, 1.14], s, .06, A), pell([0, 1.1, .025], [.105 * t, .12, .075 * t], ['hips', 'spine', 1.0, 1.14], bl, .05));
+  L.push(pell([0, 1.3, -.015], [.17 * t, .14, .11 * t], ['spine', 'chest', 1.18, 1.3], s, .06, A), pell([0, 1.29, .04], [.12 * t, .12, .07 * t], ['spine', 'chest', 1.18, 1.3], bl, .05));
+  L.push(...MIR((x, S) => [pell([x * .18, 1.42, -.02], [.072 * t, .068, .068 * t], 'arm' + S, s, .04, { pat: 1, wk: .012 }), pcap([x * .03, 1.45, -.02], [x * .16, 1.43, -.02], .05 * t, .045 * t, 'cla' + S, s, .04, A)]).flat());
+  L.push(pcap([0, 1.42, -.02], [0, 1.6, 0], .046, .04, neckW, s, .03));
+  if (o.tail) L.push(pcap([0, .94, -.08], [0, .74, -.36], .07 * b, .035, 'hips', s, .05, A), pcap([0, .74, -.36], [0, .6, -.62], .035, .008, 'hips', s, .03, A));
+  for (const S of ['L', 'R']) { const x = S === 'L' ? 1 : -1, sh = RP('arm' + S), el = RP('fore' + S), wr = RP('hand' + S), H = HAND0(S), Ad = [H.a.x, H.a.y, H.a.z], N = [H.n.x, H.n.y, H.n.z], T = [0, 0, 1];
+    const at = (u, nn, tt) => wr.map((v, i) => v + Ad[i] * u + N[i] * nn + T[i] * tt), bas = [T, Ad, N];
+    L.push(pcap(sh, el, .052 * b, .04 * b, 'arm' + S, s, .03, A), pcap(el, wr, .044 * b, .03 * b, 'fore' + S, s, .03, A), pell(el, [.045 * b, .045, .045 * b], ['arm' + S, 'fore' + S, el[1] + .03, el[1] - .03], s, .03));
+    L.push(pell(at(.035, 0, 0), [.036, .042, .019], 'hand' + S, s, .02, { bas }));
+    for (const k of [-1, 0, 1]) L.push(pcap(at(.06, 0, k * .02), at(.06 + o.cl, -.012, k * .03), .012, .004, 'hand' + S, cw, .01));
+    L.push(pcap(at(.02, .004, .03), at(.055, .024, .05), .011, .004, 'hand' + S, cw, .01));
+    const hip = RP('thigh' + S), kn = RP('shin' + S), an = RP('foot' + S);
+    L.push(pcap(hip, kn, .085 * b, .052 * b, 'thigh' + S, s, .04, A), pell(kn.map((v, i) => v + (i === 2 ? .015 : 0)), [.05 * b, .05, .05 * b], ['shin' + S, 'thigh' + S, .46, .54], s, .03));
+    L.push(pcap(kn, an, .05 * b, .032 * b, 'shin' + S, s, .03, A), pell([x * .103, .36, -.04], [.05 * b, .1, .05 * b], 'shin' + S, s, .03, A));
+    for (const k of [-1, 1]) L.push(pcap([x * .108 + k * .028, .04, -.01], [x * .108 + k * .04, .025, .15], .032 * b, .018, 'foot' + S, s, .02), pcap([x * .108 + k * .04, .025, .15], [x * .108 + k * .042, .005, .2], .014, .004, 'foot' + S, cw, .006));
+    L.push(pcap([x * .108, .06, -.03], [x * .108, .02, -.1], .022, .006, 'foot' + S, cw, .01)); }
+  return L; }
 function flashSprite(col, s) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.flash, color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(s); return f; }
 
 /* ---- silahlar: eski parçalı modeller birleştirilip kopyalanır ---- */
@@ -222,9 +254,10 @@ function gunRig(r, ids) { const hold = new THREE.Group(); r.body.add(hold); r.ho
 /* ---- şablon ve kopya ---- */
 const TPL = {}, CHILD = { hips: 'spine', spine: 'chest', chest: 'neck', neck: 'head', armL: 'foreL', foreL: 'handL', armR: 'foreR', foreR: 'handR', thighL: 'shinL', shinL: 'footL', thighR: 'shinR', shinR: 'footR', claL: 'armL', claR: 'armR' };
 function buildTpl(type) { const D = CTYPES[type](), add = kit(); D.kit(add);
-  const head = sdfMesh(D.head, D.hh, false), bodyG = sdfMesh(D.body, D.h), hp = RP('head'); head.translate(-hp[0], -hp[1], -hp[2]); head.deleteAttribute('uv');
+  const ck = 'tpl:' + type + ':' + hashS(CTYPES[type] + humanBody + humanHead + alienBody + sdfMesh + sdfField + stripes + dots + JSON.stringify(BR)), hp = RP('head');
+  const head = cachedGeo(ck + ':h', () => { const g = sdfMesh(D.head, D.hh, false, D.tint); g.translate(-hp[0], -hp[1], -hp[2]); g.deleteAttribute('uv'); return g; }), bodyG = cachedGeo(ck + ':b', () => sdfMesh(D.body, D.h, true, D.tint));
   return { body: bodyG, head, kit: add.bake(), extra: D.extra,
-    bodyMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, normalMap: TEX.cloth, normalScale: new THREE.Vector2(.35, .35) }), headMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62 }) }; }
+    bodyMat: new THREE.MeshStandardMaterial(D.rough ? { vertexColors: true, roughness: D.rough, normalMap: TEX.leather, normalScale: new THREE.Vector2(.25, .25) } : { vertexColors: true, roughness: .86, normalMap: TEX.cloth, normalScale: new THREE.Vector2(.35, .35) }), headMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: D.rough || .62 }) }; }
 function makeRig(type) { kmats(); const T = TPL[type] ||= buildTpl(type), g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const B = {}; for (const n of BN) { const [p, x, y, z] = BR[n], b = new THREE.Bone(); b.name = n; if (p) { b.position.set(x - BR[p][1], y - BR[p][2], z - BR[p][3]); B[p].add(b); } else b.position.set(x, y, z); B[n] = b; }
   for (const n in CHILD) B[n].userData.rd = B[CHILD[n]].position.clone().normalize(); for (const n of BN) B[n].userData.rest = B[n].position.clone();

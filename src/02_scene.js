@@ -62,9 +62,10 @@ const fbm3 = (x, y, z) => n3(x, y, z) * .55 + n3(x * 2.1, y * 2.1, z * 2.1) * .3
 /* ---------- Değişmeyen arazi: bir kez kurulur ---------- */
 // dokusu yüz başına ayrı olan geometride aynı konumdaki köşelerin normalini ortala: kaya yumuşak gölgelenir
 function smoothNormals(g) { const p = g.attributes.position.array, n = new Float32Array(p.length), acc = new Map(), key = i => (Math.round(p[i] * 50) * 73856093 ^ Math.round(p[i + 1] * 50) * 19349663 ^ Math.round(p[i + 2] * 50) * 83492791), a = V(0, 0, 0), b = V(0, 0, 0), c = V(0, 0, 0);
-  for (let i = 0; i < p.length; i += 9) { a.set(p[i], p[i + 1], p[i + 2]); b.set(p[i + 3], p[i + 4], p[i + 5]); c.set(p[i + 6], p[i + 7], p[i + 8]); c.sub(b); b.sub(a); b.cross(c);
-    for (let j = 0; j < 9; j += 3) { const k = key(i + j); let v = acc.get(k); if (!v) acc.set(k, v = [0, 0, 0]); v[0] += b.x; v[1] += b.y; v[2] += b.z; } }
-  for (let i = 0; i < p.length; i += 3) { const v = acc.get(key(i)), l = Math.hypot(...v) || 1; n[i] = v[0] / l; n[i + 1] = v[1] / l; n[i + 2] = v[2] / l; }
+  const ix = g.index ? g.index.array : null, nt = ix ? ix.length / 3 : p.length / 9, vi = (t, j) => (ix ? ix[t * 3 + j] : t * 3 + j) * 3; // aynı konumdaki köşeler (farklı doku koordinatlı olsa da) tek normal paylaşır
+  for (let t = 0; t < nt; t++) { const i0 = vi(t, 0), i1 = vi(t, 1), i2 = vi(t, 2); a.set(p[i0], p[i0 + 1], p[i0 + 2]); b.set(p[i1], p[i1 + 1], p[i1 + 2]); c.set(p[i2], p[i2 + 1], p[i2 + 2]); c.sub(b); b.sub(a); b.cross(c);
+    for (const i of [i0, i1, i2]) { const k = key(i); let v = acc.get(k); if (!v) acc.set(k, v = [0, 0, 0]); v[0] += b.x; v[1] += b.y; v[2] += b.z; } }
+  for (let i = 0; i < p.length; i += 3) { const v = acc.get(key(i)), l = v ? Math.hypot(...v) || 1 : 1; if (v) { n[i] = v[0] / l; n[i + 1] = v[1] / l; n[i + 2] = v[2] / l; } else n[i + 1] = 1; }
   g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); }
 let landBuilt = false, rockM, sandM;
 function buildLand() {
@@ -82,25 +83,30 @@ function buildLand() {
   { const O = 14, W2 = N + O * 2, HM = new Float32Array(W2 * W2); for (const b of blocks) if (b.k === 'W') HM[(b.y + O) * W2 + b.x + O] = b.h; for (const o of outside) HM[(o.y + O) * W2 + o.x + O] = o.h;
     const Hc = (x, y) => x < -O || y < -O || x >= N + O || y >= N + O ? 0 : HM[(y + O) * W2 + x + O];
     const solidAt = (px, py, pz) => Hc(floor(px / F), floor(pz / F)) > py + .01;
+    const g = cachedGeo('cliff:' + hashS(HM.join(',') + buildLand), () => {
     const pos = [], uv = [], col = [];
-    const VC = new Map(), vert = (x, y, z, u, v) => { const key = Math.round(x * 64) * 73856093 ^ Math.round(y * 64) * 19349663 ^ Math.round(z * 64) * 83492791, hit = VC.get(key); if (hit && hit[0] === x && hit[1] === y && hit[2] === z) { pos.push(hit[3], hit[4], hit[5]); uv.push(u, v); col.push(hit[6], hit[6] * .985, hit[6] * .97); return; } // aynı köşe bir kez hesaplanır
+    const VC = new Map(), VI = new Map(), idx = [], vert = (x, y, z, u, v) => { const key = Math.round(x * 64) * 73856093 ^ Math.round(y * 64) * 19349663 ^ Math.round(z * 64) * 83492791, k2 = key ^ Math.round(u * 64) * 2654435761 ^ Math.round(v * 64) * 40503, hi = VI.get(k2);
+      if (hi && hi[0] === x && hi[1] === y && hi[2] === z && hi[3] === u && hi[4] === v) return hi[5]; const id = pos.length / 3; if (!hi) VI.set(k2, [x, y, z, u, v, id]); // aynı köşe bir kez hesaplanır ve paylaşılır
+      const hit = VC.get(key); if (hit && hit[0] === x && hit[1] === y && hit[2] === z) { pos.push(hit[3], hit[4], hit[5]); uv.push(u, v); col.push(hit[6], hit[6] * .985, hit[6] * .97); return id; }
       // yüzey içe doğru itilir: büyük kütleler + ince pürüz + yatay katman çıkıntıları
       let ix = 0, iz = 0; for (const [a, b] of [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]]) if (solidAt(x + a, y - .02, z + b)) { ix += a; iz += b; }
       const l = Math.hypot(ix, iz), top = y > .05 && !solidAt(x, y + .3, z); if (l > 0) { ix /= l; iz /= l; }
       const nA = fbm3(x * .11, y * .07, z * .11), nB = fbm3(x * .45 + 5, y * .5, z * .45), nC = fbm3(x * .3 + 11, y * .3, z * .3 + 2), lay = y / 1.25 + nA * 1.5, ledge = lay - floor(lay) < .28 ? .18 : 0;
       const base = y < .02 ? .45 : 1, inw = l > 0 ? (.42 + nA * 1.1 + nB * .3 - ledge) * base : 0, lat = .18 * base;
       const X = x + ix * inw + nC * lat, Z = z + iz * inw + nB * lat, Y = y + (y < .02 ? 0 : nB * (top ? .5 : .12)) - (top ? .2 : 0);
-      pos.push(X, Y, Z); uv.push(u, v); const ao = clamp(.55 + Y * .07, .55, 1) * (top ? 1.06 : 1) * (1 - ledge * .4); col.push(ao, ao * .985, ao * .97); VC.set(key, [x, y, z, X, Y, Z, ao]); };
-    const quad = (a, b, c, d) => { vert(...a); vert(...b); vert(...c); vert(...a); vert(...c); vert(...d); };
+      pos.push(X, Y, Z); uv.push(u, v); const ao = clamp(.55 + Y * .07, .55, 1) * (top ? 1.06 : 1) * (1 - ledge * .4); col.push(ao, ao * .985, ao * .97); VC.set(key, [x, y, z, X, Y, Z, ao]); return id; };
+    const quad = (a, b, c, d) => { const A = vert(...a), B = vert(...b), C = vert(...c), D = vert(...d); idx.push(A, B, C, A, C, D); };
     const T = .22; // doku ölçeği (metre başına)
     for (let y = -O; y < N + O; y++) for (let x = -O; x < N + O; x++) { const h = Hc(x, y); if (!h) continue; const x0 = x * F, z0 = y * F, sg = 3, st = F / sg;
       for (let j = 0; j < sg; j++) for (let i = 0; i < sg; i++) { const ax = x0 + i * st, az = z0 + j * st; quad([ax, h, az, ax * T, az * T], [ax, h, az + st, ax * T, (az + st) * T], [ax + st, h, az + st, (ax + st) * T, (az + st) * T], [ax + st, h, az, (ax + st) * T, az * T]); }
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const hn = Hc(x + dx, y + dy); if (hn >= h) continue; const vs = max(1, ceil((h - hn) / .75)), vh = (h - hn) / vs;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const hn = Hc(x + dx, y + dy); if (hn >= h) continue;
+        // harita içinden hiç görünmeyen dış yüzler atlanır; harita dışındaki duvarlarda dikey bölme seyrek
+        if ((dx < 0 && x <= 0) || (dx > 0 && x >= N - 1) || (dy < 0 && y <= 0) || (dy > 0 && y >= N - 1)) continue; const out = x < 0 || y < 0 || x >= N || y >= N, vs = max(1, ceil((h - hn) / (out ? 1.5 : .75))), vh = (h - hn) / vs;
         // yüzün iki ucu, dışa bakan yönde saat yönünün tersine
         let p0, p1; if (dx === 1) { p0 = [x0 + F, z0 + F]; p1 = [x0 + F, z0]; } else if (dx === -1) { p0 = [x0, z0]; p1 = [x0, z0 + F]; } else if (dy === 1) { p0 = [x0, z0 + F]; p1 = [x0 + F, z0 + F]; } else { p0 = [x0 + F, z0]; p1 = [x0, z0]; }
         for (let j = 0; j < vs; j++) for (let i = 0; i < sg; i++) { const t0 = i / sg, t1 = (i + 1) / sg, ya = hn + j * vh, yb = hn + (j + 1) * vh, ax = lerp(p0[0], p1[0], t0), az = lerp(p0[1], p1[1], t0), bx = lerp(p0[0], p1[0], t1), bz = lerp(p0[1], p1[1], t1), ua = (ax + az) * T, ub = (bx + bz) * T;
           quad([ax, ya, az, ua, ya * T], [bx, ya, bz, ub, ya * T], [bx, yb, bz, ub, yb * T], [ax, yb, az, ua, yb * T]); } } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); smoothNormals(g);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); smoothNormals(g); return g; });
     const m = new THREE.Mesh(g, rockM); m.castShadow = m.receiveShadow = true; land.add(m); }
   // duvar diplerinde kaya parçaları
   { const geos = [0, 1, 2].map(k => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), s = 1 + fbm3(v.x * 1.3 + k * 5, v.y * 1.3, v.z * 1.3) * .35; p.setXYZ(i, v.x * s, v.y * s * .7, v.z * s); } g.computeVertexNormals(); return g; });

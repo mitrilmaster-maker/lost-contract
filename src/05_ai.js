@@ -35,7 +35,7 @@ function updFoe(e, dt) {
   if (e.k === 'runner') {
     if (e.st === 'go') { const a = d < 2.2 && !ray(e.x, e.y, P.x, P.y, .5) ? to : follow(e, flow); walk(e, a, c.v * (.85 + e.seed * .3), dt); if (a != null) face = a; if (d < 1.6) { e.st = 'wind'; e.t = .36; e.la = to; SFX.warn(); } }
     else if (e.st === 'wind') { if (e.t <= 0) { e.st = 'lunge'; e.t = .16; e.hitd = false; } else if (e.t > .12) e.la = to; face = e.la; }
-    else if (e.st === 'lunge') { face = e.la; e.x += cos(e.la) * 9 * dt; e.y += sin(e.la) * 9 * dt; if (!e.hitd && d < .9) { e.hitd = true; hurtPlayer(c.dmg, e.x, e.y); } if (e.t <= 0) { e.st = 'rest'; e.t = .55; } }
+    else if (e.st === 'lunge') { face = e.la; e.x += cos(e.la) * 9 * dt; e.y += sin(e.la) * 9 * dt; if (!e.hitd && d < .9 && P.z < 1.2) { e.hitd = true; hurtPlayer(c.dmg, e.x, e.y); } if (e.t <= 0) { e.st = 'rest'; e.t = .55; } }
     else if (e.t <= 0) e.st = 'go';
   } else if (e.k === 'gunner') {
     if (e.st === 'go') { e.low = false; if (!e.goal) { e.goal = pickCover(e); e.path = e.goal && field(e.goal.x, e.goal.y); e.t = 5; }
@@ -62,14 +62,16 @@ function updBoss(e, dt, d, to) {
   else if (e.st === 'bwind') { if (e.t <= 0) { const n = ph < .6 ? 5 : 3; for (let i = 0; i < n; i++) { const a = random() * 6.28, q = i ? rnd(1.2, 3) : 0; bombs.push(mkBomb(e.x, e.y, clamp(P.x + cos(a) * q, 1, NF - 1), clamp(P.y + sin(a) * q, 1, NF - 1), 1.1 + i * .15, 1.6, 26)); } e.st = 'move'; e.t = rnd(1, 1.8); } }
   else if (e.st === 'cwind') { face = e.la; if (e.t > .25) e.la = to; if (e.t <= 0) { e.st = 'charge'; e.t = .7; e.hitd = false; shake(.2); } }
   else if (e.st === 'charge') { face = e.la; for (let i = 0; i < 3; i++) { e.x += cos(e.la) * 11 * dt / 3; e.y += sin(e.la) * 11 * dt / 3; const cc = solid(e.x + cos(e.la) * .8, e.y + sin(e.la) * .8); if (cc) { if (cc.k === 'L' || cc.k === 'H') hurtCover(cc, 400); else { e.t = 0; e.stun = .9; shake(.5); SFX.crash(); break; } } }
-    if (!e.hitd && d < 1.3) { e.hitd = true; hurtPlayer(30, e.x, e.y); P.vx += cos(e.la) * 9; P.vy += sin(e.la) * 9; } if (e.t <= 0) { e.st = 'move'; e.t = rnd(1, 1.6); } }
+    if (!e.hitd && d < 1.3 && P.z < 2) { e.hitd = true; hurtPlayer(30, e.x, e.y); P.vx += cos(e.la) * 9; P.vy += sin(e.la) * 9; } if (e.t <= 0) { e.st = 'move'; e.t = rnd(1, 1.6); } }
   e.muz = (e.muz || 0) - dt; e.a += adiff(face, e.a) * min(1, dt * 6); collide(e);
 }
 function gate(d, open) { d.open = open; for (const [x, y] of d.cells) { const c = cellAt((x + .5) * F, (y + .5) * F); c.hp = open ? 0 : c.full; } if (d.beams) d.beams.visible = !open; flowK = ''; if (foes) for (const e of foes) e.hpath = null; }
 function bossDown(e) { stop = .5; shake(1); for (let i = 0; i < 6; i++) setTimeout(() => { if (state === 'play') bombs.push(mkBomb(e.x + rnd(-1.5, 1.5), e.y + rnd(-1.5, 1.5), e.x, e.y, .01, 1.4, 0, true)); }, i * 160);
-  for (const o of foes) if (o !== e && !o.dead) { o.hp = 1; hurtFoe(o, 9, 0); } say('Kızıl Vinç düştü', 2.5); gate(doorCells.find(d => d.lock === 'boss'), true);
-  setTimeout(() => { if (state === 'play') { state = 'won'; if (document.pointerLockElement) document.exitPointerLock(); screen('won'); } }, 2600); }
-function world_(dt) {
+  for (const o of foes) if (o !== e && !o.dead && (o.summon || o.room === e.room)) { o.hp = 1; hurtFoe(o, 9, 0); } say('Kızıl Vinç düştü. Sözleşme tamam', 3); gate(doorCells.find(d => d.lock === 'boss'), true); done = true;
+  setTimeout(() => { if (state === 'play') { say('Serbestsin: dilediğin gibi gez, bitirmek için gemine dön', 5); SFX.pick(); } }, 3200); }
+// boss sonrası: gemiye (iniş noktası) dönünce sözleşme kapanır
+function finish() { state = 'won'; if (document.pointerLockElement) document.exitPointerLock(); screen('won'); }
+function world_(dt) { if (done && hypot(P.x - start.x, P.y - start.y) < 3.2 && P.z < .5) return finish();
   const id = roomId(P.x, P.y); if (id !== zone) { zone = id; if (!seen.has(id)) { seen.add(id); say(roomName(id), 1.8); } }
   for (const c of checks) if (!c.on && hypot(c.x - P.x, c.y - P.y) < 1.4) { for (const o of checks) { o.on = o === c; o.bulb.material.color.set(o.on ? '#6ff0e2' : '#fff0d8'); o.gl.material.color.set(o.on ? '#6ff0e2' : '#fff0d8'); } cp = c; P.hp = max(P.hp, 70); for (const k in P.guns) P.guns[k].res = max(P.guns[k].res, GUN[k].reserve * .6); say('İşaret alındı', 1.4); SFX.pick(); burst(c.x, c.y, 2.2, 20, '#6ff0e2', 4); }
   for (const it of items) if (!it.t && hypot(it.x - P.x, it.y - P.y) < 1.2) { it.t = 1; world.remove(it.mesh); if (it.k === 'h') { P.hp = min(100, P.hp + 45); texts.push({ x: P.x, y: P.y, z: 2, t: .9, s: '+45 can', c: '#ff8a7a' }); }
@@ -81,7 +83,7 @@ function world_(dt) {
   if (boss && !boss.awake && P.x > 34.2 * F && P.y < 16 * F) { gate(bd, false); boss.awake = true; boss.st = 'move'; boss.t = 1.6; boss.tg = { x: boss.x, y: boss.y }; say('Kızıl Vinç', 2.2); SFX.wave(); shake(.4); }
   else if (boss && !boss.awake && !bd.open && P.x < 33 * F) gate(bd, true);
 }
-function objective() {
+function objective() { if (done) return { x: start.x, y: start.y };
   const i = routeIdx(zone); if (i < 0) return null; const k = clues.find(c => !c.got && roomId(c.x, c.y) === zone); if (k) return { x: k.x, y: k.y };
   if (!clues.every(c => c.got)) { const n = clues.find(c => !c.got); if (routeIdx(roomId(n.x, n.y)) > i) { const d = doorCells[i]; return d && { x: d.x, y: d.y }; } return { x: n.x, y: n.y }; }
   if (i >= ROUTE.length - 1) return null; const d = doorCells[i]; return { x: d.x, y: d.y };

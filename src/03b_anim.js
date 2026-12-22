@@ -27,6 +27,7 @@ function animRig(r, o, dt) {
   const ca = cos(o.a), sa = sin(o.a), wz = o.vx * ca + o.vy * sa, wx = o.vx * sa - o.vy * ca, kk = min(1, dt * 8); A.lx += (wx / s - A.lx) * kk; A.lz += (wz / s - A.lz) * kk;
   const sp = Math.hypot(A.lx, A.lz); A.low += ((o.low ? 1 : 0) - A.low) * min(1, dt * 9); A.run += ((sp > 4.4 ? 1 : 0) - A.run) * min(1, dt * 5);
   if ((o.flash || 0) > A.pf + .01) { A.hit = o.heavy ? .45 : 1; const h = o.hitA ?? o.a + PI; A.hz = cos(h - o.a); A.hx = sin(o.a - h); } A.pf = o.flash || 0; A.hit = max(0, A.hit - dt * 3.2);
+  A.air = lerp(A.air || 0, o.air ? 1 : 0, min(1, dt * (o.air ? 12 : 8)));
   const amp = clamp(sp / 1.1, 0, 1); if (o.mode === 'gun') gunPlan(r, o, dt); else freePlan(r, o, dt, sp, amp);
   // ---- bacaklar ----
   const f = sp < .15 ? 0 : clamp(.8 + sp * .24, 1, 2.9) * (o.heavy ? .82 : 1); A.ph += dt * f * PI * 2;
@@ -41,7 +42,7 @@ function animRig(r, o, dt) {
     else { const k = (u - st) / (1 - st); off = (ease(k) - .5) * Lst; lift = sin(k * PI) * (.06 + A.run * .08) * amp; pt = (k < .4 ? .6 * (1 - k / .4) : -.3 * sin((k - .4) / .6 * PI)) * amp; }
     A.offN[i] = Lst > .01 ? off / (Lst * .5) : 0;
     const bx = x * lerp(.11, .15, A.low) + (A.idle === 'shift' && i === 1 ? -.03 * sin(A.idleK * PI) : 0), bz = A.low * (i ? -.08 : .16) + (o.stance ? o.stance * (i ? -.08 : .1) : 0);
-    _t4.set(bx + dx * off, .085 + lift + max(0, pt) * .05, bz + dz * off); r.body.localToWorld(_t4);
+    _t4.set(bx + dx * off, .085 + lift + max(0, pt) * .05, bz + dz * off); if (A.air > .01) { _t4.set(lerp(_t4.x, bx * .9, A.air), lerp(_t4.y, i ? .3 : .44, A.air), lerp(_t4.z, i ? -.12 : .17, A.air)); pt *= 1 - A.air * .6; } r.body.localToWorld(_t4);
     const pole = _t1.set(x * .15, A.low * .3, 1).applyQuaternion(_qd); ik2(r, B['thigh' + S], B['shin' + S], B['foot' + S], _t4, pole);
     _eu.set(pt, x * .08, 0, 'YXZ'); _qe.setFromEuler(_eu); _qb.copy(_qd).multiply(_qe); setWQ(B['foot' + S], _qb); }
   // ---- gövde ve baş ----

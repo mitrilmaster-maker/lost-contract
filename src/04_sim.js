@@ -10,7 +10,7 @@ const decalG = new THREE.CircleGeometry(1, 10); decalG.rotateX(-PI / 2); let dec
 const _o = new THREE.Object3D(), _c = new THREE.Color();
 
 /* ---------- Oyun durumu ---------- */
-let bodies = [], drops = [], P, hunter, foes, shots, bombs, parts, texts, state = 'menu', tm = 0, stop = 0, flow = null, flowK = '', flowT = 0, stat, cp, seen, zone = -1, tipT = 0, msgT = 0, tips = {};
+let done = false, bodies = [], drops = [], P, hunter, foes, shots, bombs, parts, texts, state = 'menu', tm = 0, stop = 0, flow = null, flowK = '', flowT = 0, stat, cp, seen, zone = -1, tipT = 0, msgT = 0, tips = {};
 let yaw = -PI / 2, pitch = -.08, aim = 0, recoil = 0, shakeV = 0, hitT = 0;
 const aggro = () => tune.aggro / 100;
 const say = (t, d = 1.6) => { $('msg').textContent = t; $('msg').style.opacity = 1; msgT = d; };
@@ -26,11 +26,11 @@ function tracer(a, b, col, w = .03) { w *= .4; const t = tracers.find(t => t.t <
 function newGame() {
   resetMap(); buildWorld(); if (!sIM) sIM = pool(new THREE.PlaneGeometry(1, 1), smokeMat()); decals = []; seen = new Set(); for (const c of fx.children.slice()) fx.remove(c);
   if (hunter) scene.remove(hunter.g); for (const b of bodies) scene.remove(b.g); bodies = []; drops = []; hunter = makeHunter(); scene.add(hunter.g);
-  P = { x: start.x, y: start.y, r: CFG.player.r, hp: 100, a: -PI / 2, low: false, pop: 0, vx: 0, vy: 0, dash: 0, dcd: 0, inv: 0, guns: {}, w: 'rifle', last: 'pistol', sw: 0, trig: false, rel: 0, cd: 0, mcd: 0, mt: 0, ph: 0, flash: 0, muz: 0, lh: CFG.player.h };
+  P = { x: start.x, y: start.y, r: CFG.player.r, hp: 100, a: -PI / 2, low: false, pop: 0, vx: 0, vy: 0, z: 0, vz: 0, cl: null, land: 0, air: 0, cz: 0, dash: 0, dcd: 0, inv: 0, guns: {}, w: 'rifle', last: 'pistol', sw: 0, trig: false, rel: 0, cd: 0, mcd: 0, mt: 0, ph: 0, flash: 0, muz: 0, lh: CFG.player.h };
   give('pistol'); give('rifle'); wield('rifle', true);
   if (foes) for (const e of foes) scene.remove(e.m.g); foes = spots.map(s => spawnFoe(s)); cp = { x: start.x, y: start.y };
   shots = []; bombs = []; parts = []; texts = []; stat = { t: 0, shots: 0, hits: 0, heads: 0, melee: 0, kills: 0, broken: 0, dmg: 0, quiet: 0, deaths: 0 };
-  tips = {}; zone = -1; yaw = -PI / 2; pitch = -.08; for (const d of doorCells) if (d.lock) gate(d, d.lock === 'boss');
+  tips = {}; zone = -1; done = false; yaw = -PI / 2; pitch = -.08; for (const d of doorCells) if (d.lock) gate(d, d.lock === 'boss');
   for (const c of cells) if (c && c.k === 'W') c.ns = 1;
 }
 // silah envanteri: her silahın kendi şarjörü ve yedeği; tabancanın yedeği sınırsız
@@ -43,7 +43,7 @@ function spawnFoe(s) {
   const e = { k: s.k, home: s, room: roomId(s.x, s.y), x: s.x, y: s.y, r: c.r, hp: c.hp, max: c.hp, a: random() * 6.28, in: 0, vx: 0, vy: 0, ph: random() * 6, st: 'idle', t: rnd(.5, 3), flash: 0, stun: 0, low: false, n: 0, path: null, seed: random(), awake: false, alert: 0, lost: 0, m, z: 0 };
   m.g.position.set(e.x, 0, e.y); return e; }
 function respawn() {
-  P.x = cp.x; P.y = cp.y + .8; P.hp = 100; P.vx = P.vy = 0; P.dash = P.inv = 0; for (const k in P.guns) { const g = P.guns[k], W = GUN[k]; g.mag = W.mag; g.res = max(g.res, W.reserve * .6); } P.rel = 0; P.low = false; resetRig(hunter); hunter.wield(P.w); for (const b of bodies) scene.remove(b.g); bodies = [];
+  P.x = cp.x; P.y = cp.y + .8; P.hp = 100; P.vx = P.vy = 0; P.z = P.vz = P.cz = 0; P.cl = null; P.dash = P.inv = 0; for (const k in P.guns) { const g = P.guns[k], W = GUN[k]; g.mag = W.mag; g.res = max(g.res, W.reserve * .6); } P.rel = 0; P.low = false; resetRig(hunter); hunter.wield(P.w); for (const b of bodies) scene.remove(b.g); bodies = [];
   for (const e of foes) { scene.remove(e.m.g); if (e.las) fx.remove(e.las); } foes = foes.filter(e => !e.summon && !e.dead).map(e => { const f = spawnFoe(e.home); if (e.k !== 'boss') f.hp = e.hp; return f; });
   for (const s of shots) fx.remove(s.mesh); for (const b of bombs) fx.remove(b.g); shots = []; bombs = []; stat.deaths++; say('Son işaretten devam'); zone = -1;
 }
@@ -65,9 +65,10 @@ function follow(e, d) {
   for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { if (!a && !b || !ok(x + a, y + b)) continue; if (a && b && (!ok(x + a, y) || !ok(x, y + b))) continue; const v = d[(y + b) * NF + x + a] + (a && b ? .4 : 0); if (v < best) { best = v; bx = a; by = b; } }
   if (!bx && !by) return null; return atan2(y + by + .5 - e.y, x + bx + .5 - e.x);
 }
-function collide(o) {
+// z verilirse (oyuncu) ayak hizasının biraz üstüne kadar olan bloklar engel sayılmaz: üstlerine basılır. Geçitlere hiç basılmaz.
+function collide(o, z) {
   for (let k = 0; k < 2; k++) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) {
-    const c = solid(floor(o.x) + i + .5, floor(o.y) + j + .5); if (!c) continue;
+    const c = solid(floor(o.x) + i + .5, floor(o.y) + j + .5); if (!c || (z !== undefined && c.k !== 'G' && c.h <= z + STEP)) continue;
     const nx = clamp(o.x, c.x, c.x + 1), ny = clamp(o.y, c.y, c.y + 1), dx = o.x - nx, dy = o.y - ny, d = hypot(dx, dy);
     if (d === 0) { const l = o.x - c.x, r = c.x + 1 - o.x, t = o.y - c.y, b = c.y + 1 - o.y, m = min(l, r, t, b); if (m === l) o.x = c.x - o.r; else if (m === r) o.x = c.x + 1 + o.r; else if (m === t) o.y = c.y - o.r; else o.y = c.y + 1 + o.r; }
     else if (d < o.r) { o.x = nx + dx / d * o.r; o.y = ny + dy / d * o.r; }
@@ -75,12 +76,15 @@ function collide(o) {
   o.x = clamp(o.x, o.r, NF - o.r); o.y = clamp(o.y, o.r, NF - o.r);
 }
 // yükseklik değişen ışın: (x0,y0,h0) → (x1,y1,h1) arasında kesen siper
+const STEP = .36, CLIMB = 2.5; // basamak yüksekliği; tırmanılabilen en yüksek blok (konteyner, sandık, iç duvar). Kanyon duvarı ve geçit tırmanılmaz.
+function groundAt(x, y, r, zmax) { let g = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const c = solid(floor(x) + i + .5, floor(y) + j + .5); if (!c || c.k === 'G' || c.h > zmax) continue;
+  if (hypot(x - clamp(x, c.x, c.x + 1), y - clamp(y, c.y, c.y + 1)) < r) g = max(g, c.h); } return g; }
 function rayH(x0, y0, h0, x1, y1, h1) { const d = hypot(x1 - x0, y1 - y0), n = ceil(d / .12); for (let i = 1; i < n; i++) { const t = i / n, c = solid(lerp(x0, x1, t), lerp(y0, y1, t)); if (c && c.h > lerp(h0, h1, t)) return c; } return null; }
 const ray = (x0, y0, x1, y1, h) => rayH(x0, y0, h, x1, y1, h);
 function nearLow(o) { for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const c = solid(floor(o.x) + i + .5, floor(o.y) + j + .5); if (c && c.k === 'L' && hypot(o.x - clamp(o.x, c.x, c.x + 1), o.y - clamp(o.y, c.y, c.y + 1)) < .6) return c; } }
 const isLow = o => o === P ? P.low && P.pop <= 0 && P.dash <= 0 : o.low;
-const chest = o => o === P ? (isLow(P) ? .55 : 1.1) : (o.low ? .6 : (CFG.enemy[o.k] || CFG.boss).h * .7);
-const tall = o => o === P ? (isLow(P) ? CFG.player.hLow : CFG.player.h) : o.k === 'boss' ? CFG.boss.h : o.low ? .95 : CFG.enemy[o.k].h;
+const chest = o => o === P ? P.z + (isLow(P) ? .55 : 1.1) : (o.low ? .6 : (CFG.enemy[o.k] || CFG.boss).h * .7);
+const tall = o => o === P ? P.z + (isLow(P) ? CFG.player.hLow : CFG.player.h) : o.k === 'boss' ? CFG.boss.h : o.low ? .95 : CFG.enemy[o.k].h;
 
 /* ---------- Hasar ---------- */
 function hurtCover(c, d) {
@@ -95,23 +99,23 @@ function hurtFoe(e, d, a, how) {
   if (e.dead || e.in > 0) return; if (!e.awake && e.k !== 'boss') { if (how === 'melee') { d *= 3; if (d >= e.hp) { stat.quiet++; texts.push({ x: e.x, y: e.y, z: 1.6, t: 1, s: 'Sessiz', c: '#6ff0e2' }); } } wake(e); }
   e.hp -= d; e.flash = .09; e.hitA = a; const kb = e.k === 'boss' ? 14 : e.k === 'bomber' ? 2.5 : 1; e.vx += cos(a) * d * .07 / kb; e.vy += sin(a) * d * .07 / kb; burst(e.x, e.y, chest(e), 4, FOE[e.k], 2.5, .035, .4); smoke(e.x, e.y, chest(e), 1, '#7a4a3c', .12);
   if (e.hp > 0) return; e.dead = true; if (e.las) { fx.remove(e.las); e.las = null; } stat.kills++; SFX.kill(); stop = max(stop, how === 'melee' ? .07 : .03); shake(.12); killRig(e.m, a, e.a); bodies.push(e.m); if (bodies.length > 14) scene.remove(bodies.shift().g);
-  burst(e.x, e.y, .9, 10, FOE[e.k], 2.5, .04, .6); smoke(e.x, e.y, .3, 3, '#a87a62', .3); decal(e.x + cos(a) * .9, e.y + sin(a) * .9, .7, '#3a0e0a', .55);
+  burst(e.x, e.y, .9, 10, FOE[e.k], 2.5, .04, .6); smoke(e.x, e.y, .3, 3, '#a87a62', .3); decal(e.x + cos(a) * .9, e.y + sin(a) * .9, .7, FOE[e.k], .4);
   if (e.k === 'boss') return bossDown(e);
   if (how === 'melee') { stat.melee++; P.hp = min(100, P.hp + 10); addAmmo(.2); texts.push({ x: P.x, y: P.y, z: 2, t: .8, s: '+cephane', c: '#6ff0e2' }); }
   else if (random() < .3) { addAmmo(.1); texts.push({ x: e.x, y: e.y, z: 1.4, t: .8, s: '+cephane', c: '#6ff0e2' }); }
   if (e.k === 'bomber') bombs.push(mkBomb(e.x, e.y, e.x, e.y, .45, 1.8, 30, true));
 }
-const FOE = { runner: '#5e1812', gunner: '#5a1611', bomber: '#621a12', boss: '#4a1410' }; // kan rengi: isabet ve ölüm izi
+const FOE = { runner: '#6fd23a', gunner: '#3ad0e8', bomber: '#e8c03a', boss: '#d63aa0' }; // uzaylı kanı: isabet ve ölüm izi
 function mkBomb(sx, sy, x, y, t, R, dmg, own) { const b = { sx, sy, x, y, t, T: t, R, dmg, own, g: new THREE.Group() };
   if (dmg) { const ring = new THREE.Mesh(new THREE.RingGeometry(R * .93, R, 40), new THREE.MeshBasicMaterial({ color: '#fff0d8', transparent: true, opacity: .9, depthWrite: false })), fill = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ color: '#e8382f', transparent: true, opacity: .35, depthWrite: false }));
     ring.rotation.x = fill.rotation.x = -PI / 2; ring.position.set(x, .05, y); fill.position.set(x, .045, y); b.g.add(ring, fill); b.fill = fill; }
-  if (!own) { const ball = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), M('#2b1530')), gl = glowSprite('#ff8a4a', 1.2, .9); b.ball = new THREE.Group(); b.ball.add(ball, gl); b.g.add(b.ball); }
+  if (!own) { const ball = new THREE.Mesh(new THREE.SphereGeometry(.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#5aff3a', emissive: '#3aff20', emissiveIntensity: 1.2, roughness: .3 })), gl = glowSprite('#9aff5a', 1.2, .9); b.ball = new THREE.Group(); b.ball.add(ball, gl); b.g.add(b.ball); }
   fx.add(b.g); return b; }
 function explode(b) {
   hear(b.x, b.y, 9); shake(.6); SFX.boom(); stop = max(stop, .04); flash.position.set(b.x, 1, b.y); flash.intensity = 60; const gl = glowSprite('#ffb15a', b.R * 4, 1); gl.position.set(b.x, .8, b.y); fx.add(gl); texts.push({ sprite: gl, t: .35 });
   burst(b.x, b.y, .3, 26, '#ffd27a', 8, .11, .6); burst(b.x, b.y, .3, 14, '#e8382f', 6, .12, .7); smoke(b.x, b.y, .4, 14, '#6d4756', .5); decal(b.x, b.y, 1.5, '#5b2c3c', .4);
   { const seen = new Set(); for (let Y = max(0, floor(b.y - 3)); Y < min(NF, b.y + 3); Y++) for (let X = max(0, floor(b.x - 3)); X < min(NF, b.x + 3); X++) { const c = cells[Y * NF + X]; if (c && c.hp > 0 && !seen.has(c.b) && hypot(c.x + .5 - b.x, c.y + .5 - b.y) < b.R + .3) { seen.add(c.b); hurtCover(c, 60); } } }
-  const d = hypot(P.x - b.x, P.y - b.y); if (d < b.R && b.dmg) hurtPlayer(b.dmg * (d < b.R * .6 ? 1 : .6), b.x, b.y);
+  const d = hypot(P.x - b.x, P.y - b.y, P.z * .8); if (d < b.R && b.dmg) hurtPlayer(b.dmg * (d < b.R * .6 ? 1 : .6), b.x, b.y);
   for (const e of foes) { const q = hypot(e.x - b.x, e.y - b.y); if (q < b.R) hurtFoe(e, b.own ? 60 : 20, atan2(e.y - b.y, e.x - b.x)); }
 }
 function fireFoe(o, a, tz, v, dmg) { const z = o.low ? .7 : o.k === 'boss' ? 2 : 1.25, d = max(1, hypot(P.x - o.x, P.y - o.y)), m = new THREE.Group();

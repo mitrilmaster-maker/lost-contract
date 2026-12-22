@@ -11,6 +11,15 @@ const $ = id => document.getElementById(id);
 const { PI, sin, cos, hypot, atan2, min, max, abs, floor, ceil, random, round, sqrt } = Math;
 const rnd = (a, b) => a + random() * (b - a), clamp = (v, a, b) => max(a, min(b, v));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, adiff = (a, b) => atan2(sin(a - b), cos(a - b));
+/* ---- üretilen geometri önbelleği (IndexedDB): ikinci açılışta kanyon ve karakterler yeniden hesaplanmaz ---- */
+const GC = { db: null, m: new Map(), used: new Set() };
+const hashS = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+const idbq = q => new Promise((ok, no) => { q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+async function gcOpen() { try { const db = await Promise.race([new Promise((ok, no) => { const r = indexedDB.open('lost-contract', 1); r.onupgradeneeded = () => r.result.createObjectStore('geo'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), new Promise((ok, no) => setTimeout(() => no('zaman aşımı'), 2500))]);
+  const st = db.transaction('geo').objectStore('geo'), [ks, vs] = await Promise.all([idbq(st.getAllKeys()), idbq(st.getAll())]); ks.forEach((k, i) => GC.m.set(k, vs[i])); GC.db = db; } catch (e) { GC.db = null; } }
+function gcTidy() { if (!GC.db) return; try { const st = GC.db.transaction('geo', 'readwrite').objectStore('geo'); for (const k of GC.m.keys()) if (!GC.used.has(k)) st.delete(k); } catch (e) {} }
+function cachedGeo(key, make) { GC.used.add(key); const o = GC.m.get(key); if (o) try { const g = new THREE.BufferGeometry(); for (const k in o.a) { const [arr, n, nm] = o.a[k]; g.setAttribute(k, new THREE.BufferAttribute(arr, n, nm)); } if (o.i) g.setIndex(new THREE.BufferAttribute(o.i, 1)); return g; } catch (e) {}
+  const g = make(); if (GC.db) try { const a = {}; for (const k in g.attributes) { const b = g.attributes[k]; a[k] = [b.array, b.itemSize, b.normalized]; } GC.db.transaction('geo', 'readwrite').objectStore('geo').put({ a, i: g.index ? g.index.array : null }, key); } catch (e) {} return g; }
 function seeded(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
@@ -24,7 +33,7 @@ const GUN = {
 };
 /* ---------- Ayarlar: denge değerlerinin hepsi burada ---------- */
 const CFG = {
-  player: { hp: 100, speed: 6.4, run: 8.6, low: 2.8, r: .3, dashV: 17, dashT: .2, dashCd: .6, h: 1.5, hLow: .85 },
+  player: { hp: 100, speed: 6.4, run: 8.6, low: 2.8, r: .3, dashV: 17, dashT: .2, dashCd: .6, h: 1.5, hLow: .85, jumpV: 7, grav: 23 },
 
   melee: { dmg: 45, reach: 1.5, cd: .42 },
   coverHp: { L: 95, H: 260 },

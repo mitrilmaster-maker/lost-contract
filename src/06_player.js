@@ -1,8 +1,8 @@
 /* ---------- Girdi ---------- */
 const K = {}, MS = { d: false, aim: false }, TCH = { mv: null, lk: null, fire: false, aimT: false }; let mode = 'kb', pads = {}, locked = false;
-const press = { dash: 0, melee: 0, rel: 0 };
+const press = { dash: 0, melee: 0, rel: 0, jump: 0 };
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; K[e.code] = 1; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && state === 'play') e.preventDefault(); if (e.repeat || state !== 'play') { if (!e.repeat && e.code === 'KeyF') toggleFull(); if (!e.repeat && state === 'pause' && e.code === 'KeyP') resume(); return; }
-  setMode('kb'); if (e.code === 'Space') press.dash = .15; if (e.code === 'KeyC' || e.code.startsWith('Control')) P.low = !P.low; if (e.code === 'KeyE' || e.code === 'KeyV') press.melee = .15; if (e.code === 'KeyF') toggleFull(); if (e.code === 'KeyR') press.rel = .1; if (e.code === 'KeyP') pause(); if (e.code === 'KeyQ') wield(P.last); const n = +e.code.replace('Digit', ''); if (n >= 1 && n <= 4) wield(Object.keys(GUN)[n - 1]); });
+  setMode('kb'); if (e.code === 'Space') press.jump = .2; if (e.code === 'KeyX' || e.code === 'AltLeft' || e.code === 'AltRight') { press.dash = .15; e.preventDefault(); } if (e.code === 'KeyC' || e.code.startsWith('Control')) P.low = !P.low; if (e.code === 'KeyE' || e.code === 'KeyV') press.melee = .15; if (e.code === 'KeyF') toggleFull(); if (e.code === 'KeyR') press.rel = .1; if (e.code === 'KeyP') pause(); if (e.code === 'KeyQ') wield(P.last); const n = +e.code.replace('Digit', ''); if (n >= 1 && n <= 4) wield(Object.keys(GUN)[n - 1]); });
 addEventListener('wheel', e => { if (state !== 'play' || mode !== 'kb') return; const t = performance.now(); if (t - (P.wt || 0) < 140) return; P.wt = t; cycle(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 addEventListener('keyup', e => K[e.code] = 0);
 addEventListener('blur', () => { for (const k in K) K[k] = 0; MS.d = MS.aim = false; if (state === 'play') pause(); });
@@ -21,14 +21,14 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, e => e.preventDefault());
 // dokunmatik düğmeler; ateş düğmesi basılıyken kaydırınca nişan da kayar
 const tb = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); if (state === 'play') f(); });
-tb('bDash', () => press.dash = .15); tb('bLow', () => P.low = !P.low); tb('bMel', () => press.melee = .15); tb('bRel', () => press.rel = .1); tb('bAim', () => TCH.aimT = !TCH.aimT); tb('bWep', () => cycle(1));
+tb('bDash', () => press.dash = .15); tb('bJump', () => press.jump = .2); tb('bLow', () => P.low = !P.low); tb('bMel', () => press.melee = .15); tb('bRel', () => press.rel = .1); tb('bAim', () => TCH.aimT = !TCH.aimT); tb('bWep', () => cycle(1));
 { const b = $('bFire'); let s = null; b.addEventListener('pointerdown', e => { e.preventDefault(); TCH.fire = true; s = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { b.setPointerCapture(e.pointerId); } catch (x) {} });
   b.addEventListener('pointermove', e => { if (s && s.id === e.pointerId) { look(e.clientX - s.x, e.clientY - s.y, 1.6); s.x = e.clientX; s.y = e.clientY; } });
   for (const ev of ['pointerup', 'pointercancel']) b.addEventListener(ev, () => { TCH.fire = false; s = null; }); }
 function setMode(m) { if (mode === m) return; mode = m; $('touch').hidden = m !== 'tc' || state !== 'play'; document.body.classList.toggle('tc', m === 'tc'); document.body.classList.toggle('gp', m === 'gp'); if (m === 'gp' && !$('start').hidden) tab('gp'); }
 function pad() { let p = null; try { for (const q of navigator.getGamepads()) if (q && q.connected) { p = q; break; } } catch (e) {} if (!p) return null;
   const b = i => p.buttons[i] && p.buttons[i].value > .4, edge = i => { const v = b(i), r = v && !pads[i]; pads[i] = v; return r; }, ax = (i, j) => { const x = p.axes[i] || 0, y = p.axes[j] || 0, l = hypot(x, y); return l < .18 ? null : { x: x / max(1, l), y: y / max(1, l), l: min(1, l) }; };
-  const o = { mv: ax(0, 1), lk: ax(2, 3), fire: b(7), aim: b(6), dash: edge(0), low: edge(1), mel: edge(2) || edge(11), rel: edge(5) || edge(13), wep: edge(3) || edge(15) ? 1 : edge(4) || edge(14) ? -1 : 0, st: edge(9) }; if (o.mv || o.lk || o.fire || o.dash || o.low || o.mel) setMode('gp'); return o; }
+  const o = { mv: ax(0, 1), lk: ax(2, 3), fire: b(7), aim: b(6), jump: edge(0), dash: edge(1), low: edge(10), mel: edge(2) || edge(11), rel: edge(5) || edge(13), wep: edge(3) || edge(15) ? 1 : edge(4) || edge(14) ? -1 : 0, st: edge(9) }; if (o.mv || o.lk || o.fire || o.jump || o.dash || o.low || o.mel) setMode('gp'); return o; }
 
 /* ---------- Nişan: kameradan ışın, namludan mermi ---------- */
 const camDir = () => V(cos(yaw) * cos(pitch), sin(pitch), sin(yaw) * cos(pitch));
@@ -59,9 +59,15 @@ function shoot(W) {
 }
 
 /* ---------- Oyuncu ---------- */
+// tutunma noktası: a yönündeki ilk blok; üstü ayaktan 2.45 m'den yüksek değilse ve üstünde duracak boş yer varsa
+function climbSpot(a) { const ca = cos(a), sa = sin(a);
+  for (const d of [.4, .6, .85]) { const c = solid(P.x + ca * d, P.y + sa * d); if (!c) continue; const h = c.h; if (c.k === 'G' || h > CLIMB || h - P.z <= STEP || h - P.z > 2.45) return null;
+    for (const e of [.42, .25, .62]) { const x = P.x + ca * (d + e), y = P.y + sa * (d + e); if (groundAt(x, y, P.r * .7, h + .05) >= h - .05 && freeAt(x, y, P.r, h)) return { t: 0, T: .26 + (h - P.z) * .11, x0: P.x, y0: P.y, z0: P.z, x1: x, y1: y, z1: h }; }
+    return null; } return null; }
+const freeAt = (x, y, r, z) => { for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const c = solid(floor(x) + i + .5, floor(y) + j + .5); if (c && (c.k === 'G' || c.h > z + STEP) && hypot(x - clamp(x, c.x, c.x + 1), y - clamp(y, c.y, c.y + 1)) < r) return false; } return true; };
 function updPlayer(dt) {
   const gp = pad(); let mx = 0, my = 0, sp = 1, fire = false, aiming = false;
-  if (gp) { if (gp.st) return pause(); if (gp.dash) press.dash = .15; if (gp.low) P.low = !P.low; if (gp.mel) press.melee = .15; if (gp.rel) press.rel = .1; if (gp.wep) cycle(gp.wep); if (gp.lk) { const s = gp.lk.l * gp.lk.l * 2.6 * dt * (aim > .5 ? .55 : 1) * tune.sens / 100; yaw += gp.lk.x * s; pitch = clamp(pitch - gp.lk.y * s * .7 * (tune.invert ? -1 : 1), -.75, .55); } }
+  if (gp) { if (gp.st) return pause(); if (gp.jump) press.jump = .2; if (gp.dash) press.dash = .15; if (gp.low) P.low = !P.low; if (gp.mel) press.melee = .15; if (gp.rel) press.rel = .1; if (gp.wep) cycle(gp.wep); if (gp.lk) { const s = gp.lk.l * gp.lk.l * 2.6 * dt * (aim > .5 ? .55 : 1) * tune.sens / 100; yaw += gp.lk.x * s; pitch = clamp(pitch - gp.lk.y * s * .7 * (tune.invert ? -1 : 1), -.75, .55); } }
   const fx2 = cos(yaw), fy = sin(yaw), rx = -sin(yaw), ry = cos(yaw);
   let f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
   if (!f && !s && gp && gp.mv) { f = -gp.mv.y; s = gp.mv.x; sp = gp.mv.l; } else if (!f && !s && TCH.mv) { const dx = TCH.mv.x - TCH.mv.x0, dy = TCH.mv.y - TCH.mv.y0, l = hypot(dx, dy); if (l > 8) { f = -dy / l; s = dx / l; sp = min(1, l / 50); } }
@@ -76,8 +82,16 @@ function updPlayer(dt) {
   if (press.dash > 0 && P.dcd <= 0) { press.dash = 0; P.dash = CFG.player.dashT; P.inv = CFG.player.dashT + .06; P.dcd = CFG.player.dashCd; P.da = mx || my ? atan2(my, mx) : yaw + PI; P.low = false; SFX.dash(); smoke(P.x, P.y, .1, 6, '#f0c09a', .25); }
   const run = !aiming && !fire && f > .3 && (K.ShiftLeft || K.ShiftRight || (mode !== 'kb' && sp > .95)), low = isLow(P), v = (low ? CFG.player.low : run ? CFG.player.run : CFG.player.speed * (aiming ? .7 : 1)) * sp; P.run = run && !low;
   if (run && P.low) P.low = false;
-  if (P.dash > 0) { P.dash -= dt; P.vx = cos(P.da) * CFG.player.dashV; P.vy = sin(P.da) * CFG.player.dashV; } else { const k = min(1, dt * 16); P.vx = lerp(P.vx, mx * v, k); P.vy = lerp(P.vy, my * v, k); }
-  for (let i = 0; i < 3; i++) { P.x += P.vx * dt / 3; P.y += P.vy * dt / 3; collide(P); }
+  if (P.dash > 0) { P.dash -= dt; P.vx = cos(P.da) * CFG.player.dashV; P.vy = sin(P.da) * CFG.player.dashV; } else { const k = min(1, dt * (P.air > 0 ? 6 : 16)); P.vx = lerp(P.vx, mx * v, k); P.vy = lerp(P.vy, my * v, k); }
+  // zıplama ve tırmanma: önünde uzanılabilir bir konteyner, sandık ya da iç duvar varsa kenarına tutunup çıkar; yoksa zıplar
+  press.jump -= dt; P.land = max(0, P.land - dt * 4);
+  if (press.jump > 0 && !P.cl) { const c = climbSpot(mx || my ? atan2(my, mx) : P.a); if (c) { press.jump = 0; P.cl = c; P.vz = 0; P.low = false; P.dash = 0; SFX.dash(); }
+    else if (P.air < .12 && P.vz <= 0) { press.jump = 0; P.vz = CFG.player.jumpV; P.air = .12; P.low = false; smoke(P.x, P.y, P.z + .05, 4, '#f0c09a', .2); } }
+  if (P.cl) { const c = P.cl; c.t += dt; const k = min(1, c.t / c.T); P.z = lerp(c.z0, c.z1, 1 - (1 - min(1, k * 1.5)) ** 2); const kx = k * k; P.x = lerp(c.x0, c.x1, kx); P.y = lerp(c.y0, c.y1, kx); P.vx = P.vy = 0;
+    if (k >= 1) { P.cl = null; P.z = c.z1; P.vz = 0; P.air = 0; P.land = .5; smoke(P.x, P.y, P.z + .05, 4, '#f0c09a', .2); } }
+  else { for (let i = 0; i < 3; i++) { P.x += P.vx * dt / 3; P.y += P.vy * dt / 3; collide(P, P.z); }
+    const gz = groundAt(P.x, P.y, P.r * .7, P.z + STEP); if (P.z > gz + .001 || P.vz > 0) { P.vz -= CFG.player.grav * dt; P.z += P.vz * dt; P.air += dt; }
+    if (P.z <= gz) { if (P.air > .2 && P.vz < -4) { P.land = min(1, -P.vz / 11); smoke(P.x, P.y, gz + .05, 5, '#f0c09a', .22); if (P.vz < -8) shake(.08); } P.z = gz; P.vz = 0; P.air = 0; } }
   const mv = hypot(P.vx, P.vy); P.ph += mv * dt * 2.4; if (mv > 3.5 && random() < dt * 6) smoke(P.x, P.y, 0, 1, '#f0c09a', .16);
   // yüz: nişan alırken ya da ateş ederken kameraya, yoksa yürüdüğü yöne
   if (aiming || fire || P.pop > -.6) P.a += adiff(yaw, P.a) * min(1, dt * 20); else if (mv > .5) P.a += adiff(atan2(P.vy, P.vx), P.a) * min(1, dt * 10);
