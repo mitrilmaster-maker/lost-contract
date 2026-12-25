@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Lost Contract: hurdalık gezegeni denemesi</title>
+<title>Lost Contract</title>
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png">
 <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
@@ -12,101 +12,92 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Lost Contract">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="theme-color" content="#2a0f1c">
-<meta name="claude:search" content="Oynanabilir 3D omuz kameralı nişancı denemesi; tabanca, tüfek, pompalı ve nişancı tüfeği, zıplama ve konteynerlere tırmanma. Ödül avcısı renkli uzaylıların yaşadığı hurdalık gezegenine iner, kanyon koridorlarında ilerler, iki delil toplar, siper alarak giderek yoğunlaşan çatışmalardan geçip Kızıl Vinç adlı boss ile kapışır, sonra dilediğince gezer. Mac'te klavye ve fare, iPad'de dokunmatik, oyun kolu destekli. Third-person over-the-shoulder cover shooter prototype, three.js.">
+<meta name="theme-color" content="#0d0809">
+<link rel="modulepreload" href="game.min.js?v=ad6f7ef0">
+<meta name="claude:search" content="Lost Contract: oynanabilir izometrik siberpunk nişancı. Ödül avcısı tek tabancayla başlar, Terminal 7 ve yağmurlu Aşağı Çarşı bölgelerinde aranan hedefleri avlar, silah bulur, kredisiyle silahlarını ve kendini güçlendirir. Mac'te klavye ve fare, iPad'de dokunmatik çift çubuk, oyun kolu destekli. Isometric cyberpunk bounty hunter shooter, three.js.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="modulepreload" href="game.min.js?v=5b3b931f">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;800&display=swap">
 <style>
-:root{color-scheme:dark;--ink:#fff6e9;--plum:#3a1f3d;--red:#e8382f;--teal:#1c8a86}
+:root{color-scheme:dark;--ink:#f3ece6;--red:#ff4326;--cy:#35d6ff;--bg:#0d0809}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#eeb68a;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:500 18px/1.4 "Saira Condensed","Arial Narrow",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;overscroll-behavior:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-button{font:700 20px/1 "Barlow Condensed",Barlow,sans-serif;color:var(--ink);background:var(--plum);border:0;border-radius:6px;min-height:44px;padding:0 18px;cursor:pointer}
-button:hover{background:#522c56}button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
-button.go{background:var(--red);font-size:26px;min-height:58px;padding:0 30px}button.go:hover{background:#ff5146}button.go:disabled{background:#6a3a3a;color:#fff6e9cc;cursor:progress}
-h1,h2{font:800 64px/.95 "Barlow Condensed",Barlow,sans-serif;margin:0}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#hud{position:fixed;inset:0;pointer-events:none;font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;text-shadow:0 1px 3px #3a1f3dcc}
-#hud .l{position:absolute;left:18px;top:14px;width:min(250px,40vw)}
-.bar{height:16px;background:#3a1f3dbb;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--red);transform-origin:left}
-#dashb{height:5px;margin-top:4px}#dashb i{background:#ffe9a8}
-#ammo{font-size:34px;line-height:1.1;margin-top:4px}#ammo small{font-size:20px;opacity:.85}
-#wave{position:absolute;left:50%;top:12px;transform:translateX(-50%);text-align:center;font-size:24px;line-height:1.1;white-space:nowrap}#wave small{display:block;font-size:17px}
-#boss{position:absolute;left:50%;top:74px;transform:translateX(-50%);width:min(420px,60vw);text-align:center;font-size:18px}#boss .bar{height:12px;margin-top:3px}#boss .bar i{background:#ff6a3d}
-#msg{position:absolute;left:0;right:0;top:21%;text-align:center;font-size:46px;font-weight:800;opacity:0;transition:opacity .25s}
-#tip{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);background:#3a1f3ddd;padding:8px 16px;border-radius:6px;font-size:20px;opacity:0;transition:opacity .25s;max-width:86vw;text-align:center}
-body.tc #tip{bottom:auto;top:110px}
-body.gp .scr :focus{outline:4px solid #ffd27a;outline-offset:3px}
-#gpnote{position:fixed;left:50%;top:18px;transform:translate(-50%,-8px);background:#1c8a86;color:#fff6e9;padding:8px 16px;border-radius:8px;font-size:18px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:9}#gpnote.on{opacity:1;transform:translate(-50%,0)}
-#fsnote a,#fsnote2 a{color:#6ff0e2}#btns{position:absolute;right:14px;top:12px;display:flex;gap:8px;pointer-events:auto}#btns button{background:#3a1f3dcc;font-size:17px;padding:0 14px}
-#cross{--s:16px;position:absolute;left:50%;top:50%;width:0;height:0}
-#cross i{position:absolute;background:#fff6e9;box-shadow:0 0 0 1.5px #2b1530aa;transition:transform .05s}
-#cross i:nth-child(1),#cross i:nth-child(2){width:2px;height:9px;left:-1px}#cross i:nth-child(1){top:calc(-1*var(--s) - 9px)}#cross i:nth-child(2){top:var(--s)}
-#cross i:nth-child(3),#cross i:nth-child(4){height:2px;width:9px;top:-1px}#cross i:nth-child(3){left:calc(-1*var(--s) - 9px)}#cross i:nth-child(4){left:var(--s)}
-#cross b{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#fff6e9}
-#cross.hit i{background:#ff3b5c}#cross.hit.head i{background:#ffd27a}#cross.rel i{background:#6ff0e2}
-#labels{position:absolute;inset:0}.lab{position:absolute;left:0;top:0;font-weight:800;-webkit-text-stroke:1px #2b1530;white-space:nowrap}
-#obj{position:absolute;left:0;top:0;color:#2b1530;font-size:15px}#obj.in{background:#ffe9a8;padding:2px 8px;border-radius:4px;text-shadow:none}#obj.in::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#ffe9a8}
-#obj.out{width:0;height:0;border:12px solid transparent;border-bottom:22px solid #ffe9a8;border-top:0;filter:drop-shadow(0 1px 2px #2b1530)}
-#hurt{position:absolute;left:50%;top:50%;width:min(60vh,60vw);height:min(60vh,60vw);border-radius:50%;border:10px solid transparent;border-left-color:#ff3b5ccc;opacity:0}
-#vig{position:absolute;inset:0;background:radial-gradient(closest-side at 50% 50%,#e8382f00 60%,#e8382f99);opacity:0;transition:opacity .15s}
-#touch{position:fixed;inset:0;pointer-events:none}
-#touch button{position:absolute;pointer-events:auto;border-radius:50%;width:70px;height:70px;padding:0;font-size:16px;background:#3a1f3db8;border:2px solid #fff6e988;touch-action:none}
-#bFire{right:34px;bottom:44px;width:104px!important;height:104px!important;background:#e8382fcc!important;font-size:20px!important}
-#bAim{right:150px;bottom:30px}#bDash{right:160px;bottom:118px}#bJump{right:196px;bottom:200px;background:#1c8a86b8!important}#bLow{right:110px;bottom:196px}#bMel{right:30px;bottom:176px}#bRel{right:24px;bottom:262px}
-#touch button.on{background:var(--teal)}#bWep{right:110px;bottom:270px}
-#guns{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}#guns span{font-size:13px;padding:2px 7px;border-radius:6px;background:#2b153088;opacity:.7}#guns span.on{background:var(--red);opacity:1}#guns span.no{display:none}
-#gname{font-size:17px;opacity:.9;margin-top:6px}#ammo.low{color:#ffd27a}#ammo.out{color:#ff6a6a}
-#relr{position:absolute;left:-26px;top:-26px;width:52px;height:52px;transform:rotate(-90deg);opacity:0;transition:opacity .1s}#relr.on{opacity:1}#relr circle{fill:none;stroke:#6ff0e2;stroke-width:4;stroke-linecap:round;stroke-dasharray:151;stroke-dashoffset:151}
-#rlab{position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);font-size:18px;color:#6ff0e2;opacity:0;text-shadow:0 1px 0 #2b1530}#rlab.on{opacity:1}
-.scr{position:fixed;inset:0;overflow:auto;touch-action:pan-y;display:flex;align-items:center;background:linear-gradient(90deg,#3a1f3df2 0,#3a1f3de0 min(440px,60%),#3a1f3d00 min(900px,130%))}
-.scr>div{padding:28px clamp(20px,5vw,72px);max-width:620px;margin-block:auto}
-.scr h1{font-size:clamp(58px,9vw,104px)}
-.scr p{margin:12px 0;max-width:46ch}
-.scr dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 18px;margin:18px 0 22px}.scr dt{font-weight:600}.scr dd{margin:0;opacity:.92}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}.tabs button{background:#ffffff1f;font-size:18px;padding:0 14px}.tabs button[aria-pressed=true]{background:var(--teal)}
-label.s{display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:center;margin:8px 0;max-width:400px}label.s input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--red)}label.s b{text-align:right}
-label.c{display:flex;gap:10px;align-items:center;margin:10px 0}label.c input{width:22px;height:22px;accent-color:var(--red)}
-.note{opacity:.8;font-size:14px}
-@media(max-height:560px){.scr h1{font-size:50px}.scr dl{margin:10px 0 12px;gap:2px 16px;font-size:15px}.scr p{margin:6px 0}}
+button{font:600 20px/1 "Saira Condensed","Arial Narrow",sans-serif;color:var(--ink);background:#2a1c1c;border:0;border-radius:3px;min-height:44px;padding:0 18px;cursor:pointer}
+button:hover{background:#402826}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--cy);outline-offset:2px}
+button.go{background:var(--red);color:#180503;font-weight:800;font-size:28px;min-height:60px;padding:0 34px}button.go:hover{background:#ff6a4c}button.go:disabled{background:#5a2a22;color:#f3ece6;cursor:progress}
+.scr{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(18px,5vw,64px);background:linear-gradient(75deg,#0d0809f2 0,#0d0809c4 34%,#0d080900 68%);overflow:auto;touch-action:pan-y}
+.scr>div{max-width:480px;margin-top:auto}
+h1,h2{font-weight:800;line-height:.92;margin:0;font-size:clamp(52px,9vw,96px)}h2{font-size:clamp(40px,6vw,64px)}
+.scr p{margin:14px 0;max-width:44ch}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 18px;margin:16px 0 22px}dt{font-weight:600;color:var(--cy)}dd{margin:0}
+body[data-m=tc] .kb,body[data-m=gp] .kb,body[data-m=kb] .tc,body[data-m=gp] .tc,body[data-m=kb] .gp,body[data-m=tc] .gp{display:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}label{display:flex;gap:10px;align-items:center;min-height:44px}input{width:22px;height:22px;accent-color:var(--red)}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 4px #000c}
+body[data-m=kb][data-s=play] canvas{cursor:none}
+#cross{position:absolute;left:0;top:0;--g:9px;display:none}body[data-m=kb][data-s=play] #cross{display:block}
+#cross i{position:absolute;background:#fff;box-shadow:0 0 5px #000}#cross i:nth-child(-n+2){width:9px;height:2px;top:-1px}#cross i:nth-child(n+3){width:2px;height:9px;left:-1px}
+#cross i:nth-child(1){left:var(--g)}#cross i:nth-child(2){right:var(--g)}#cross i:nth-child(3){top:var(--g)}#cross i:nth-child(4){bottom:var(--g)}
+#cross::before{content:"";position:absolute;width:4px;height:4px;left:-2px;top:-2px;border-radius:50%;background:var(--red)}
+#cross.on i{background:var(--red)}#cross.hit i{background:#ffe08a;transform:scale(1.5)}
+.bar{height:12px;background:#000a;overflow:hidden;transform:skewX(-18deg)}.bar i{display:block;height:100%;transform-origin:left}
+#l{position:absolute;left:28px;bottom:24px;width:min(270px,38vw)}#hp{background:linear-gradient(90deg,#d8261a,#ff6a3c)}#l .bar+.bar{height:5px;margin-top:5px}#ds{background:#fff}#ch{background:var(--cy)}#nd{margin-top:6px;opacity:.6}#nd.on{opacity:1;color:var(--cy)}#st{min-height:25px}
+#r{position:absolute;right:28px;bottom:24px;text-align:right;width:210px}#am{font-size:62px;font-weight:800;line-height:.9}#mg{opacity:.7}#r .bar{height:4px;margin-top:6px}#rl{background:#ffd070}
+#msg{position:absolute;left:0;right:0;top:19%;text-align:center;opacity:0;transition:opacity .35s}#msg.on{opacity:1}#msg b{display:block;font-size:clamp(34px,5vw,56px);font-weight:800;line-height:1}#msg span{font-size:20px}
+#tip{position:absolute;left:50%;transform:translateX(-50%);bottom:112px;max-width:min(560px,80vw);text-align:center;background:#0d0809c8;padding:8px 18px;opacity:0;transition:opacity .35s}#tip.on{opacity:1}
+#boss{position:absolute;left:50%;top:22px;width:min(520px,56vw);transform:translateX(-50%);text-align:center;font-weight:800;font-size:22px}#boss .bar{height:10px}#bh{background:var(--red)}
+#top{position:absolute;right:18px;top:16px;pointer-events:auto;display:flex;gap:8px}#top button{background:#0d080999;font-size:17px;padding:0 12px}
+#touch{position:fixed;inset:0;pointer-events:none}#touch button{position:absolute;pointer-events:auto;border-radius:50%;width:70px;height:70px;padding:0;font-size:17px;background:#170d0ec0;border:2px solid #ffffff3a;touch-action:none}#touch button.on{border-color:var(--cy);color:var(--cy)}
+#bDash{right:28px;bottom:232px}#bLow{right:112px;bottom:250px}#bNade{right:196px;bottom:232px}#bWep{right:28px;bottom:316px}#bRel{right:112px;bottom:334px}
+.joy{position:absolute;left:0;top:0;opacity:0}.joy.on{opacity:1}.joy::before{content:"";position:absolute;width:124px;height:124px;left:-62px;top:-62px;border-radius:50%;border:2px solid #ffffff40}.joy b{position:absolute;width:52px;height:52px;left:-26px;top:-26px;border-radius:50%;background:#ffffff38}
+#tl{position:absolute;left:24px;top:18px}#obj{font-weight:600;font-size:22px}#cr{color:#ffc23a;font-weight:800;font-size:24px}#cp{color:#ffc23a;opacity:0;margin-left:8px;transition:opacity .3s}#cp.on{opacity:1}
+#arr{position:absolute;left:0;top:0;width:0;height:0}#arr::before{content:"";position:absolute;left:-10px;top:-11px;border-left:20px solid #ffc23a;border-top:11px solid transparent;border-bottom:11px solid transparent;filter:drop-shadow(0 0 4px #000)}
+#ws{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}#ws i{font-style:normal;font-size:16px;line-height:24px;width:24px;text-align:center;background:#000a;opacity:.3}#ws i.ok{opacity:.85}#ws i.on{background:var(--ink);color:#150a08;opacity:1;text-shadow:none;font-weight:800}#r.lo #am{color:var(--red)}
+#nt{position:absolute;left:0;right:0;bottom:27%;text-align:center;font-weight:600;font-size:22px;color:#ffd890;opacity:0;transition:opacity .25s}#nt.on{opacity:1}#use{position:absolute;left:50%;top:58%;transform:translateX(-50%);background:#0d0809d8;padding:8px 18px;font-weight:600;font-size:22px;border-left:4px solid #ffc23a}body[data-m=tc] #use{display:none}
+#shop{align-items:center}#shop>div{margin:auto 0;width:min(620px,100%);max-width:none}#shop header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:12px}#shc{color:#ffc23a;font-weight:800;font-size:30px;white-space:nowrap}
+.up{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:16px;align-items:center;padding:8px 0;border-top:1px solid #ffffff1f}.up b{display:block;font-size:22px;line-height:1.1}.up span{opacity:.78}.up i{display:flex;gap:4px;min-width:62px}.up u{width:18px;height:8px;background:#ffffff26;transform:skewX(-18deg)}.up u.on{background:#ffc23a}.up button{background:#ffc23a;color:#1a1002;font-weight:800;padding:0}.up button:hover{background:#ffd56e}.up button:disabled{background:#2a2020;color:#f3ece699;cursor:default}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;text-align:center;font-size:22px}#load b{font-size:clamp(44px,7vw,80px);font-weight:800;line-height:1}#regs{margin-top:18px}#bUse{left:50%;margin-left:-60px;bottom:120px;width:120px!important;border-radius:6px!important;height:56px!important;border-color:#ffc23a!important;color:#ffc23a}
+body[data-m=tc] #r{bottom:auto;top:72px;right:18px}
+body[data-m=tc] #tip{bottom:auto;top:32%}
+@media(max-height:520px){.scr p,dl{margin:8px 0}.scr{font-size:15px}h1{font-size:46px}#touch button{width:56px;height:56px;font-size:15px}#bDash{bottom:128px}#bLow{bottom:140px}#bNade{bottom:128px}#bWep{bottom:194px}#bRel{bottom:206px}#msg{top:12%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body>
+<body data-m="kb" data-s="menu">
 <canvas id="c" aria-label="Oyun alanı"></canvas>
 <div id="hud" hidden>
-  <div id="labels"></div><div id="obj" hidden></div><div id="hurt"></div><div id="vig"></div>
-  <div id="cross"><i></i><i></i><i></i><i></i><b></b><svg id="relr" viewBox="0 0 52 52"><circle id="relc" cx="26" cy="26" r="24"/></svg></div><div id="rlab"></div>
-  <div class="l"><div class="bar" role="img" aria-label="Can"><i id="hp"></i></div><div class="bar" id="dashb"><i id="dash"></i></div><div id="gname"></div><div id="ammo"></div><div id="guns"></div></div>
-  <div id="wave"></div><div id="boss" hidden>Kızıl Vinç<div class="bar"><i id="bossHp"></i></div></div><div id="msg" role="status"></div><div id="tip"></div>
-  <div id="btns"><button id="fsb" type="button" aria-label="Tam ekran">Tam ekran</button><button id="snd" type="button">Ses açık</button><button id="pau" type="button">Duraklat</button></div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="l"><div id="st"></div><div class="bar" role="img" aria-label="Can"><i id="hp"></i></div><div class="bar" role="img" aria-label="Atılma"><i id="ds"></i></div><div class="bar" role="img" aria-label="Bomba"><i id="ch"></i></div><div id="nd">Bomba <span class="kb">(G)</span></div></div>
+  <div id="r"><div id="gn"></div><span id="am"></span> <span id="mg"></span><div class="bar"><i id="rl"></i></div><div id="ws" class="kb"></div></div>
+  <div id="tl"><div id="obj"></div><span id="cr">0</span> kredi<span id="cp"></span></div><div id="arr" hidden></div><div id="nt"></div><div id="use" hidden>Silahçı: <span class="kb">E</span><span class="gp">X</span> ile aç</div>
+  <div id="boss" hidden><span id="bn"></span><div class="bar"><i id="bh"></i></div></div>
+  <div id="msg" role="status"></div><div id="tip"></div>
+  <div id="top"><button id="snd" type="button">Ses açık</button><button id="pau" type="button">Duraklat</button></div>
 </div>
-<div id="touch" hidden>
-  <button id="bFire" type="button">Ateş</button><button id="bAim" type="button">Nişan</button><button id="bJump" type="button">Zıpla</button><button id="bDash" type="button">Atıl</button><button id="bLow" type="button">Eğil</button><button id="bMel" type="button">Vur</button><button id="bRel" type="button">Doldur</button><button id="bWep" type="button">Silah</button>
-</div>
-<div id="gpnote" role="status"></div>
+<div id="touch" hidden><div class="joy" id="jl"><b></b></div><div class="joy" id="jr"><b></b></div><button id="bDash" type="button">Atıl</button><button id="bLow" type="button">Eğil</button><button id="bNade" type="button">Bomba</button><button id="bWep" type="button">Silah</button><button id="bRel" type="button">Doldur</button><button id="bUse" type="button" hidden>Silahçı</button></div>
 <section class="scr" id="start"><div>
   <h1>Lost Contract</h1>
-  <p>Hurdalık gezegenine indin. Kanyon koridorlarında ilerle, Kızıl Vinç'in izini süren iki delili bul, kampına ulaş ve onu alt et. Düşmanlar seni görmeden yaklaşırsan yakın vuruş tek darbede indirir; kafaya isabet iki kat vurur.</p>
-  <div class="tabs" id="tabs"><button type="button" data-k="kb">Klavye ve fare</button><button type="button" data-k="tc">Dokunmatik</button><button type="button" data-k="gp">Oyun kolu</button></div>
-  <dl id="ctl"></dl>
-  <div class="row"><button class="go" id="play" type="button" disabled>Yükleniyor</button><button id="full0" type="button">Tam ekran</button></div><p class="note" id="fsnote" hidden>Bu görünüm tam ekrana izin vermiyor. Oyunu <a href="https://claude.ai/artifact/DN1Jj6NkYNBfEB9u16iWBx" target="_blank" rel="noopener">tarayıcıda aç</a>, sonra Mac'te Control + Command + F tuşlarına bas.</p>
-  <p class="note">Mac'te fare imleci oyunda gizlenir; çıkmak için Esc. Tam ekran için F.</p>
+  <p>Tek tabanca, birkaç şarjör ve bir aranan listesi. Neon şehri bölge bölge geç, gördüğün çeteyi temizle, bulduğun silahları ve kendini güçlendir.</p>
+  <dl class="kb"><dt>WASD</dt><dd>Yürü</dd><dt>Fare</dt><dd>Nişan, sol tık ateş, sağ tık dikkatli nişan</dd><dt>Shift ya da C</dt><dd>Çömel; alçak siperin üstünden ateş et</dd><dt>Boşluk</dt><dd>Atıl</dd><dt>G</dt><dd>Bomba (vurdukça dolar)</dd><dt>1 2 3 4, R</dt><dd>Silah değiştir, doldur</dd><dt>E</dt><dd>Silahçıyı aç</dd></dl>
+  <dl class="tc"><dt>Sol yarı</dt><dd>Yürü</dd><dt>Sağ yarı</dt><dd>Çek: nişan al ve ateş et</dd><dt>Eğil</dt><dd>Alçak siperin arkasına saklan, üstünden ateş et</dd><dt>Bomba</dt><dd>Vurdukça dolar</dd></dl>
+  <dl class="gp"><dt>Çubuklar</dt><dd>Yürü ve nişan al</dd><dt>RT, LT</dt><dd>Ateş, dikkatli nişan</dd><dt>A ya da B</dt><dd>Atıl</dd><dt>LB, RB</dt><dd>Çömel, bomba</dd><dt>X, Y</dt><dd>Doldur, silah değiştir</dd></dl>
+  <div class="row"><button class="go" id="play" type="button" disabled>Yükleniyor</button><button id="new" type="button" hidden>Sıfırdan başla</button></div>
+  <div id="regs" hidden>Bölge seç<div class="row" id="reg" style="margin-top:6px"></div></div>
 </div></section>
 <section class="scr" id="pause" hidden><div>
-  <h2 id="ptitle">Duraklatıldı</h2><div id="pbody"></div>
-  <div class="row"><button class="go" id="res" type="button">Devam et</button><button id="again" type="button">Baştan başla</button><button id="full" type="button">Tam ekran</button></div><p class="note" id="fsnote2" hidden>Bu görünüm tam ekrana izin vermiyor. Oyunu <a href="https://claude.ai/artifact/DN1Jj6NkYNBfEB9u16iWBx" target="_blank" rel="noopener">tarayıcıda aç</a>, sonra Mac'te Control + Command + F tuşlarına bas.</p>
-  <h2 style="font-size:28px;margin-top:26px">Ayarlar</h2>
-  <label class="s" for="sSens">Bakış hassasiyeti<b id="vSens"></b><input id="sSens" type="range" min="40" max="200" step="10"></label>
-  <button id="sGfx" type="button" class="gfx">Grafik: Yüksek</button>
-  <label class="c" for="sInv"><input id="sInv" type="checkbox">Dikey bakışı ters çevir</label>
-  <label class="s" for="sAggro">Düşman baskısı<b id="vAggro"></b><input id="sAggro" type="range" min="50" max="160" step="10"></label>
-  <label class="s" for="sCover">Siper dayanıklılığı<b id="vCover"></b><input id="sCover" type="range" min="50" max="250" step="10"></label>
-  <label class="s" for="sShake">Ekran sarsıntısı<b id="vShake"></b><input id="sShake" type="range" min="0" max="150" step="10"></label>
+  <h2 id="pt">Duraklatıldı</h2><p id="pb"></p>
+  <div class="row"><button class="go" id="res" type="button">Devam et</button><button id="again" type="button">Bölgeye baştan başla</button><button id="menu" type="button">Bölge seç</button></div>
+  <div class="row"><button id="gx" type="button">Grafik: Yüksek</button><button id="full" type="button">Tam ekran</button></div>
+  <label><input id="shk" type="checkbox">Ekran sarsıntısı</label>
+  <p id="fsn" hidden>Bu görünüm tam ekrana izin vermiyor. Mac'te Control + Command + F ile pencereyi büyütebilirsin.</p>
 </div></section>
-<script type="module" src="game.min.js?v=5b3b931f"></script>
+<section class="scr" id="shop" hidden><div>
+  <header><h2>Silahçı</h2><span id="shc"></span></header>
+  <div id="shl"></div>
+  <div class="row"><button class="go" id="shx" type="button">Sokağa dön</button></div>
+</div></section>
+<div id="load" hidden role="status"><div><b id="ln"></b><br>Bölge yükleniyor</div></div>
+<script type="module" src="game.min.js?v=ad6f7ef0"></script>
 </body>
 </html>
