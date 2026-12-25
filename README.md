@@ -1,24 +1,23 @@
 # Lost Contract
 
-Tarayıcıda oynanan, omuz kameralı 3D ödül avcısı nişancı oyunu. Mac ve iPad tarayıcısında çalışır; klavye-fare, dokunmatik ve oyun kolu destekler.
+Tarayıcıda oynanan izometrik siberpunk nişancı. Ödül avcısı tek tabanca ve az mermiyle başlar, neon şehri bölge bölge geçer, aranan hedefleri avlar, silah bulur ve kredisiyle silahlarını ve kendini güçlendirir. Mac ve iPad tarayıcısında çalışır; klavye-fare, dokunmatik ve oyun kolu destekler.
+
+Bölgeler: Terminal 7 (Kapı Bekçisi) ve Aşağı Çarşı (Cam Göz, Baron). Eski omuz kameralı sürüm `omuz/` altında durur.
 
 ## Oynamak
 
-`index.html` dosyasını bir web sunucusundan açın (GitHub Pages ya da `npx http-server`). Sayfa `game.min.js` dosyasını yükler: oyun, three.js 0.187.0 ve kullanılan eklentiler tek küçültülmüş pakettedir (yaklaşık 210 KB sıkıştırılmış). Kanyon ve karakter geometrisi ilk açılışta üretilir, tarayıcının IndexedDB'sinde saklanır; sonraki açılışlar daha hızlıdır.
+`index.html` dosyasını bir web sunucusundan açın (GitHub Pages ya da `npx http-server`). Oyun, three.js 0.187.0 ve eklentiler `game.min.js` içinde tek pakettir. Dokular, modeller ve sesler açılışta kodla üretilir. İlerleme tarayıcıda saklanır.
 
 ## Kaynak
 
-Oyun kodu `src/` içindeki parçalardan oluşur. Parçaları sırayla birleştirince `game.js` olur:
+`src/` parçaları `build.sh` ile birleşir; sayfanın aslı `sayfa.html`.
 
-```sh
-cat src/0*.js > game.js
-```
-
-`game.min.js` paketini esbuild ile yeniden üretmek için `build.sh` dosyasına bakın (three@0.187.0 ve esbuild gerekir).
-
-- `01_head.js`: ayarlar, silahlar, harita
-- `01b_tex.js`: açılışta çizilen dokular
-- `02_scene.js`: ışık, gökyüzü, kanyon, siperler
-- `03_chars.js`: iskeletli karakterler: avcı ve renkli uzaylı düşmanlar (uzaklık alanından üretilen gövdeler)
-- `03b_anim.js`: yürüme, nişan, doldurma, saldırı ve ölüm animasyonları
-- `04_sim.js`, `05_ai.js`, `06_player.js`, `07_loop.js`: oyun akışı, düşman yapay zekâsı, oyuncu, döngü ve menüler
+- `01_core.js`: denge değerleri, ses, geometri önbelleği
+- `02_tex.js`: yöntemsel dokular
+- `03_render.js`: ışık haritası, ıslak zemin yansıması, son işleme
+- `04_level.js`: yapı parçaları, Terminal 7, yol bulma
+- `04b_city.js`: Aşağı Çarşı ve bölge tanımları (`LEVELS`)
+- `05_chars.js`, `06_anim.js`: karakterler ve animasyon
+- `07_sim.js`: çatışma, düşman yapay zekâsı, bölge akışı
+- `07b_prog.js`: kredi, geliştirmeler, eşyalar, kayıt
+- `08_loop.js`: kamera, giriş, arayüz, döngü
